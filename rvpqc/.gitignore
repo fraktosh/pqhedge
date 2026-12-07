@@ -1,0 +1,6 @@
+# build output
+build/
+
+# personal learning material: kept locally, not in the repo
+exercises/
+docs/

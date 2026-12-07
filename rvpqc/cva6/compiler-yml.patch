@@ -1,0 +1,19 @@
+diff --git a/flows/config/compiler.yml b/flows/config/compiler.yml
+index 3206105ba..500f876ed 100644
+--- a/flows/config/compiler.yml
++++ b/flows/config/compiler.yml
+@@ -33,7 +33,7 @@ dummy1: &dummy1
+     TARGET_TOOLCHAIN: "riscv32-unknown-elf"
+ 
+ dummy2: &dummy2
+-    TOOLS_PATH: "/tmp/gcc-15"
++    TOOLS_PATH: "/Users/sohamsaha/riscv-tools/gcc"
+     CLANG:
+     GCC: "riscv-none-elf-gcc"
+     OBJDUMP: "riscv-none-elf-objdump"
+@@ -138,3 +138,5 @@ my_summit_barredesecrins_toolchain:
+   <<: *gcc_15
+ my_summit_grandparadis_toolchain:
+   <<: *gcc_15
++my_rvpqc32_axi_toolchain:
++  <<: *gcc_15

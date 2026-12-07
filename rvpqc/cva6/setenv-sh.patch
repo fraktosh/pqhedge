@@ -1,0 +1,32 @@
+--- $HOME/riscv-tools/cva6/flows/config/setenv.sh.orig	2026-12-07 13:09:51
++++ $HOME/riscv-tools/cva6/flows/config/setenv.sh	2026-12-07 13:09:51
+@@ -1,8 +1,8 @@
+ #Cook
+-export CONFIG_DIR=/config_cook_path/cook #shared config directory (techno.yml compiler.yml setenv.sh)
++export CONFIG_DIR=$HOME/riscv-tools/cva6/flows/config
+ #Spike
+-export SPIKE_PATH=/spike_path/spike #shared root directory of spike installation
+-export NUM_JOBS=24
++export SPIKE_PATH=$HOME/riscv-tools/cva6/tools/spike
++export NUM_JOBS=16
+ #Synopsys
+ export SYN_VCS_BASHRC=/synopsys_path/vcs/version/setup/bashrc.example
+ export SYN_VERDI_BASHRC=/synopsys_path/verdi/version/setup/bashrc.example
+@@ -48,7 +48,7 @@
+ #Generic tool
+ export VERIBLE_PATH=/verible_path/verible-v0.0-3922-g26d4b0e0/bin
+ # Verilator of the TestHarness recipes, also put in PATH below
+-export VERILATOR_INSTALL_DIR=/verilator_path/verilator-v5.050
++export VERILATOR_INSTALL_DIR=$HOME/riscv-tools/verilator-5.050
+ # Yosys with its slang plugin (yosys-synth), e.g. the OSS CAD Suite
+ export YOSYS_PATH=/yosys_path/oss-cad-suite/bin
+ #Python
+@@ -62,7 +62,7 @@
+ # in the current directory rather than named here: source it from the root
+ # of the CVA6 repository. Leave VENV_PATH unset to use no virtual
+ # environment and put the entry points in PATH yourself (PYTHON_PATH).
+-export VENV_PATH=$PWD/.venv
++export VENV_PATH=$HOME/riscv-tools/cva6/.venv
+ export PYTHON_PATH=~/.local/bin
+ #Documentation (docs-build)
+ # The RISC-V manuals are rendered by AsciiDoctor with four Ruby

@@ -1,0 +1,26 @@
+diff --git a/vendor/riscv/riscv-isa-sim/riscv/remote_bitbang.cc b/vendor/riscv/riscv-isa-sim/riscv/remote_bitbang.cc
+index 908bcb2b..2426ef70 100644
+--- a/vendor/riscv/riscv-isa-sim/riscv/remote_bitbang.cc
++++ b/vendor/riscv/riscv-isa-sim/riscv/remote_bitbang.cc
+@@ -55,7 +55,7 @@ remote_bitbang_t::remote_bitbang_t(uint16_t port, jtag_dtm_t *tap) :
+   addr.sin_addr.s_addr = INADDR_ANY;
+   addr.sin_port = htons(port);
+ 
+-  if (bind(socket_fd, (struct sockaddr *) &addr, sizeof(addr)) == -1) {
++  if (::bind(socket_fd, (struct sockaddr *) &addr, sizeof(addr)) == -1) {
+     fprintf(stderr, "remote_bitbang failed to bind socket: %s (%d)\n",
+         strerror(errno), errno);
+     abort();
+diff --git a/vendor/riscv/riscv-isa-sim/riscv/riscv_dpi.cc b/vendor/riscv/riscv-isa-sim/riscv/riscv_dpi.cc
+index f50a476b..b75aef75 100644
+--- a/vendor/riscv/riscv-isa-sim/riscv/riscv_dpi.cc
++++ b/vendor/riscv/riscv-isa-sim/riscv/riscv_dpi.cc
+@@ -155,7 +155,7 @@ extern "C" void spike_create(const char *filename) {
+ 
+     mapParam coreParams = params.get_base("/top/cores/");
+ 
+-    std::vector<uint64_t> hartids = params.get_hartids();
++    std::vector<size_t> hartids = params.get_hartids();  // macOS: size_t != uint64_t
+     std::sort(hartids.begin(), hartids.end());
+ 
+     uint64_t next_id =
