@@ -6,6 +6,10 @@
  * that randombytes() should return void.
  *
  * Original NIST copyright notice follows below.
+ *
+ * MQOM copy (tools/assemble_mqom.sh, patch 5): randombytes() returns int
+ * (always RNG_SUCCESS) again, as in MQOM's own generator/rng.h, because the
+ * MQOM sources declare it as int and check its result.
  */
 
 /*
@@ -60,7 +64,7 @@ randombytes_init(unsigned char *entropy_input,
                  unsigned char *personalization_string,
                  int security_strength);
 
-void
+int
 randombytes(unsigned char *x, unsigned long long xlen);
 
 #endif /* rng_h */

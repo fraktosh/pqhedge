@@ -35,6 +35,8 @@
 #      builds without -I. .
 #   4. The NIST KAT DRBG (rng.c/rng.h) is the self-contained software
 #      AES-256-CTR one from harness/gen/ (upstream's generator/rng.c needs OpenSSL).
+#   5. In that copy, randombytes() returns int (RNG_SUCCESS) as upstream's does:
+#      the MQOM sources declare it int and check the result.
 # Dropped as not needed: benchmark/, generator/, tests, Makefiles, mupq/liboqs
 # glue (enc_mupq.h, enc_liboqs.h), the arm/avx XKCP backends, ARMv7-M assembly,
 # and the x8 Keccak sources (only compiled on AVX-512 upstream).
@@ -193,6 +195,14 @@ for f in "$COMMON_DIR"/src/*.c; do
 done
 # api.h: right after the include guard
 sed -i '0,/^#define __MQOM_API_H__/s//#define __MQOM_API_H__\n\n#include "mqom3_build_config.h"/' "$COMMON_DIR/include/api.h"
+
+# ---- patch 5: randombytes() returns int, as in upstream's generator/rng.c ---
+# harness/gen's DRBG returns void, but MQOM declares `extern int randombytes()`
+# (crypto_sign.c, keygen.c, sign_pre.c, sign_memopt.c) and checks the result,
+# which is undefined behaviour with a void definition (garbage error codes).
+# Restore upstream's prototype here instead of touching the MQOM sources.
+perl -0pi -e '$n = s/\nvoid\nrandombytes\(unsigned char \*x, unsigned long long xlen\);/\nint\nrandombytes(unsigned char *x, unsigned long long xlen);/; die "rng.h: randombytes prototype not found\n" unless $n == 1; s/(\n \*\/\n)/\n *\n * MQOM copy (tools\/assemble_mqom.sh, patch 5): randombytes() returns int\n * (always RNG_SUCCESS) again, as in MQOM'"'"'s own generator\/rng.h, because the\n * MQOM sources declare it as int and check its result.$1/' "$COMMON_DIR/include/rng.h"
+perl -0pi -e '$n = s/\nvoid\nrandombytes\(unsigned char \*x, unsigned long long xlen\)\n\{/\nint\nrandombytes(unsigned char *x, unsigned long long xlen)\n{/; die "rng.c: randombytes definition not found\n" unless $n == 1; $n = s/(\n    DRBG_ctx\.reseed_counter\+\+;\n)\}/$1    return RNG_SUCCESS;\n}/; die "rng.c: randombytes epilogue not found\n" unless $n == 1' "$COMMON_DIR/src/rng.c"
 
 # ---- per-variant directories -------------------------------------------------
 for v in "${VARIANTS[@]}"; do

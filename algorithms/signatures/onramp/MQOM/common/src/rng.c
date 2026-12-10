@@ -175,7 +175,7 @@ randombytes_init(unsigned char *entropy_input,
     DRBG_ctx.reseed_counter = 1;
 }
 
-void
+int
 randombytes(unsigned char *x, unsigned long long xlen)
 {
     unsigned char   block[16];
@@ -205,6 +205,7 @@ randombytes(unsigned char *x, unsigned long long xlen)
     }
     AES256_CTR_DRBG_Update(NULL, DRBG_ctx.Key, DRBG_ctx.V);
     DRBG_ctx.reseed_counter++;
+    return RNG_SUCCESS;
 }
 
 void
