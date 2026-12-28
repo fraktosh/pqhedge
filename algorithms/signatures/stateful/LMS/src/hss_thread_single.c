@@ -5,7 +5,11 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
 
 struct work_item {
     void (*function)(const void *detail, struct thread_collection *col);
@@ -31,7 +35,13 @@ static unsigned resolve_threads(int num_thread) {
         int v = atoi(env);
         if (v > 0 && v <= 256) return (unsigned)v;
     }
+#ifdef _WIN32
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    long n = (long)si.dwNumberOfProcessors;
+#else
     long n = sysconf(_SC_NPROCESSORS_ONLN);
+#endif
     if (n > 0 && n <= 256) return (unsigned)n;
     return 1;
 }
