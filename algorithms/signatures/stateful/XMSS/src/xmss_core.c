@@ -1,6 +1,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#ifdef XMSS_USE_PTHREADS
+#include <pthread.h>
+#endif
 
 #include "hash.h"
 #include "hash_address.h"
@@ -11,16 +14,116 @@
 #include "xmss_commons.h"
 #include "xmss_core.h"
 
+#ifdef XMSS_USE_PTHREADS
+static int xmss_thread_count(void)
+{
+    const char *env = getenv("XMSS_THREADS");
+    int t = env ? atoi(env) : 1;
+    if (t < 1) {
+        return 1;
+    }
+    if (t > 64) {
+        return 64;
+    }
+    return t;
+}
+
+typedef struct {
+    const xmss_params *params;
+    unsigned char *auth_path;
+    unsigned char *top_nodes;
+    const unsigned char *sk_seed;
+    const unsigned char *pub_seed;
+    uint32_t leaf_idx;
+    const uint32_t *subtree_addr;
+    uint32_t sub_h;
+    uint32_t num_chunks;
+    uint32_t next_chunk;
+    pthread_mutex_t lock;
+} xmss_treehash_ctx;
+
+static void *xmss_treehash_worker(void *arg)
+{
+    xmss_treehash_ctx *ctx = (xmss_treehash_ctx *)arg;
+    const xmss_params *params = ctx->params;
+    const uint32_t n = params->n;
+    const uint32_t sub_h = ctx->sub_h;
+    const uint32_t sub_n = 1U << sub_h;
+
+    unsigned char stack[(sub_h + 1U) * n];
+    unsigned int heights[sub_h + 1U];
+
+    uint32_t ots_addr[8] = {0};
+    uint32_t ltree_addr[8] = {0};
+    uint32_t node_addr[8] = {0};
+
+    copy_subtree_addr(ots_addr, ctx->subtree_addr);
+    copy_subtree_addr(ltree_addr, ctx->subtree_addr);
+    copy_subtree_addr(node_addr, ctx->subtree_addr);
+
+    set_type(ots_addr, XMSS_ADDR_TYPE_OTS);
+    set_type(ltree_addr, XMSS_ADDR_TYPE_LTREE);
+    set_type(node_addr, XMSS_ADDR_TYPE_HASHTREE);
+
+    for (;;) {
+        uint32_t chunk;
+        pthread_mutex_lock(&ctx->lock);
+        chunk = ctx->next_chunk++;
+        pthread_mutex_unlock(&ctx->lock);
+        if (chunk >= ctx->num_chunks) {
+            break;
+        }
+
+        const uint32_t start = chunk << sub_h;
+        unsigned int offset = 0;
+
+        for (uint32_t local = 0; local < sub_n; local++) {
+            const uint32_t idx = start + local;
+            set_ltree_addr(ltree_addr, idx);
+            set_ots_addr(ots_addr, idx);
+            gen_leaf_wots(params, stack + offset * n,
+                          ctx->sk_seed, ctx->pub_seed, ltree_addr, ots_addr);
+            offset++;
+            heights[offset - 1] = 0;
+
+            if ((ctx->leaf_idx ^ 0x1U) == idx) {
+                memcpy(ctx->auth_path, stack + (offset - 1) * n, n);
+            }
+
+            while (offset >= 2 && heights[offset - 1] == heights[offset - 2]) {
+                const uint32_t h = heights[offset - 1];
+                const uint32_t tree_idx = idx >> (h + 1U);
+
+                set_tree_height(node_addr, h);
+                set_tree_index(node_addr, tree_idx);
+                thash_h(params, stack + (offset - 2) * n,
+                        stack + (offset - 2) * n, ctx->pub_seed, node_addr);
+                offset--;
+                heights[offset - 1]++;
+
+                if (heights[offset - 1] < sub_h &&
+                    ((ctx->leaf_idx >> heights[offset - 1]) ^ 0x1U) == tree_idx) {
+                    memcpy(ctx->auth_path + heights[offset - 1] * n,
+                           stack + (offset - 1) * n, n);
+                }
+            }
+        }
+        memcpy(ctx->top_nodes + chunk * n, stack, n);
+    }
+    return NULL;
+}
+#endif
+
 /**
  * For a given leaf index, computes the authentication path and the resulting
  * root node using Merkle's TreeHash algorithm.
  * Expects the layer and tree parts of subtree_addr to be set.
  */
-static void treehash(const xmss_params *params,
-                     unsigned char *root, unsigned char *auth_path,
-                     const unsigned char *sk_seed,
-                     const unsigned char *pub_seed,
-                     uint32_t leaf_idx, const uint32_t subtree_addr[8])
+static void treehash_serial(const xmss_params *params,
+                            unsigned char *root, unsigned char *auth_path,
+                            const unsigned char *sk_seed,
+                            const unsigned char *pub_seed,
+                            uint32_t leaf_idx, const uint32_t subtree_addr[8])
 {
     unsigned char stack[(params->tree_height+1)*params->n];
     unsigned int heights[params->tree_height+1];
@@ -83,6 +186,105 @@ static void treehash(const xmss_params *params,
         }
     }
     memcpy(root, stack, params->n);
+}
+
+static void treehash(const xmss_params *params,
+                     unsigned char *root, unsigned char *auth_path,
+                     const unsigned char *sk_seed,
+                     const unsigned char *pub_seed,
+                     uint32_t leaf_idx, const uint32_t subtree_addr[8])
+{
+#ifdef XMSS_USE_PTHREADS
+    int threads = xmss_thread_count();
+    if (threads > 1 && params->tree_height >= 8) {
+        const uint32_t n = params->n;
+        const uint32_t total_leaves = 1U << params->tree_height;
+        const uint32_t max_chunks = total_leaves >> 1;
+        uint32_t target = (uint32_t)threads * 4U;
+        if (target > 256U) {
+            target = 256U;
+        }
+        uint32_t num_chunks = 2U;
+        uint32_t chunk_bits = 1U;
+        while (num_chunks < target && num_chunks < max_chunks) {
+            num_chunks <<= 1;
+            chunk_bits++;
+        }
+        if ((uint32_t)threads > num_chunks) {
+            threads = (int)num_chunks;
+        }
+
+        unsigned char *top_nodes = (unsigned char *)malloc((size_t)num_chunks * n);
+        unsigned char *next_nodes = (unsigned char *)malloc((size_t)(num_chunks >> 1) * n);
+        pthread_t *handles = (pthread_t *)malloc((size_t)threads * sizeof(pthread_t));
+        if (top_nodes && next_nodes && handles) {
+            xmss_treehash_ctx ctx;
+            ctx.params = params;
+            ctx.auth_path = auth_path;
+            ctx.top_nodes = top_nodes;
+            ctx.sk_seed = sk_seed;
+            ctx.pub_seed = pub_seed;
+            ctx.leaf_idx = leaf_idx;
+            ctx.subtree_addr = subtree_addr;
+            ctx.sub_h = params->tree_height - chunk_bits;
+            ctx.num_chunks = num_chunks;
+            ctx.next_chunk = 0;
+
+            if (pthread_mutex_init(&ctx.lock, NULL) == 0) {
+                int created = 0;
+                int failed = 0;
+                for (int i = 0; i < threads; i++) {
+                    if (pthread_create(&handles[i], NULL, xmss_treehash_worker, &ctx) == 0) {
+                        created++;
+                    } else {
+                        failed = 1;
+                        break;
+                    }
+                }
+                for (int i = 0; i < created; i++) {
+                    pthread_join(handles[i], NULL);
+                }
+                pthread_mutex_destroy(&ctx.lock);
+
+                if (!failed) {
+                    uint32_t node_addr[8] = {0};
+                    copy_subtree_addr(node_addr, subtree_addr);
+                    set_type(node_addr, XMSS_ADDR_TYPE_HASHTREE);
+
+                    uint32_t level_n = num_chunks;
+                    uint32_t h = ctx.sub_h;
+                    unsigned char *cur = top_nodes;
+                    unsigned char *nxt = next_nodes;
+                    while (level_n > 1U) {
+                        uint32_t sib = (leaf_idx >> h) ^ 0x1U;
+                        memcpy(auth_path + h * n, cur + sib * n, n);
+                        uint32_t parents = level_n >> 1;
+                        for (uint32_t p = 0; p < parents; p++) {
+                            set_tree_height(node_addr, h);
+                            set_tree_index(node_addr, p);
+                            thash_h(params, nxt + p * n,
+                                    cur + (2U * p) * n, pub_seed, node_addr);
+                        }
+                        unsigned char *tmp = cur;
+                        cur = nxt;
+                        nxt = tmp;
+                        level_n = parents;
+                        h++;
+                    }
+                    memcpy(root, cur, n);
+                    free(handles);
+                    free(next_nodes);
+                    free(top_nodes);
+                    return;
+                }
+            }
+        }
+        free(handles);
+        free(next_nodes);
+        free(top_nodes);
+    }
+#endif
+    treehash_serial(params, root, auth_path, sk_seed, pub_seed, leaf_idx, subtree_addr);
 }
 
 /**
