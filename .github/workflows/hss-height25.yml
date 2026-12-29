@@ -1,0 +1,63 @@
+name: Accelerated HSS height-25 KATs
+
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths:
+      - '.github/workflows/hss-height25.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - family: hss
+            variant: HSS_L2_H25_W8
+            digest: bf0ae0cc9801560cfe69467649755107d720f61bef4901b49335f9032e2df80f
+          - family: hss
+            variant: HSS_L3_H25_W1
+            digest: 6cdd865cd9dc0b0845ad763af859f8fd9ee0b364c411155636a0319a354f251f
+          - family: hss
+            variant: HSS_L3_H25_W2
+            digest: 5799c061c0d723b3e25a5de1eea95e9ef4b5370d8cc33e11e4accf6dc36a1200
+    steps:
+      - name: Check for SHA-NI
+        shell: bash
+        run: |
+          lscpu
+          flags=$(awk '/^flags[[:space:]]*:/ { sub(/^[^:]*:/, ""); print; exit }' /proc/cpuinfo)
+          for capability in sha_ni sse4_1 ssse3; do
+            if ! grep -qw "$capability" <<< "$flags"; then
+              echo "::error::Missing CPU feature $capability. An accelerated replay cannot be run."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate and replay a known-answer vector
+        env:
+          CASE: ${{ matrix.variant }}
+          FAMILY: ${{ matrix.family }}
+          EXPECTED_DIGEST: ${{ matrix.digest }}
+          HSS_THREADS: '4'
+        run: |
+          python3 -u .github/replay/run_stateful_variant.py --repo . --out replay-results \
+            --jobs 1 --family "$FAMILY" --variant "$CASE" --cc gcc
+          echo "$EXPECTED_DIGEST  replay-results/slow/$FAMILY/$CASE/$CASE.rsp" | sha256sum --check --strict
+      - name: Retain verified replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-${{ matrix.variant }}
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: error
