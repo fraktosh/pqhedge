@@ -1,0 +1,76 @@
+name: Accelerated stateful KATs (batch 3)
+
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths:
+      - '.github/workflows/stateful-replays-b3.yml'
+      - '.github/replay/h25-w8-checkpoints.zip'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - family: hss
+            variant: HSS_L2_H25_W4
+            digest: f724f8db98988485080213e73d3b627891cdc43e5ba3972a0297614275eab5b5
+            checkpoint: ""
+          - family: hss
+            variant: HSS_L3_H25_W4
+            digest: 8479f9ffad90b0c5f15e243eded65bfe59b98f8e1ec3a1d5b22fb7fcde3a2a90
+            checkpoint: ""
+          - family: hss
+            variant: HSS_L2_H25_W8
+            digest: bf0ae0cc9801560cfe69467649755107d720f61bef4901b49335f9032e2df80f
+            checkpoint: .github/replay/h25-w8-checkpoints.zip
+          - family: hss
+            variant: HSS_L3_H25_W8
+            digest: 7c24789c51c753ed57359ce1ede695e2c94c0bc3844f39cd8a20f7953e8eb427
+            checkpoint: .github/replay/h25-w8-checkpoints.zip
+    steps:
+      - name: Check for SHA-NI
+        shell: bash
+        run: |
+          lscpu
+          flags=$(awk '/^flags[[:space:]]*:/ { sub(/^[^:]*:/, ""); print; exit }' /proc/cpuinfo)
+          for capability in sha_ni sse4_1 ssse3; do
+            if ! grep -qw "$capability" <<< "$flags"; then
+              echo "::error::Missing CPU feature $capability. An accelerated replay cannot be run."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run accelerated SHA-NI verification
+        env:
+          CASE: ${{ matrix.variant }}
+          FAMILY: ${{ matrix.family }}
+          EXPECTED_DIGEST: ${{ matrix.digest }}
+          CHECKPOINT: ${{ matrix.checkpoint }}
+          HSS_THREADS: '4'
+        run: |
+          extra=()
+          if [ -n "$CHECKPOINT" ]; then
+            extra+=(--checkpoint "$CHECKPOINT" --checkpoint-stream lead)
+          fi
+          python3 -u .github/replay/run_stateful_variant.py --repo . --out replay-results \
+            --jobs 1 --family "$FAMILY" --variant "$CASE" --cc gcc "${extra[@]}"
+          echo "$EXPECTED_DIGEST  replay-results/slow/$FAMILY/$CASE/$CASE.rsp" | sha256sum --check --strict
+      - name: Retain verified replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-${{ matrix.variant }}
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: error
