@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Compiler wrapper: swap the vendored Keccak for pinned XKCP's single-state
+# opt64 permutation.  XKCP's AVX2 target is deliberately NOT used: it is
+# slower for this one-shot caller (measured 0.88-0.93x against 1.13-1.14x).
+set -euo pipefail
+
+if [[ $# -eq 1 && $1 == --version ]]; then
+  gcc --version
+  echo "XKCP_DIR=${XKCP_DIR:-unset}"
+  exit 0
+fi
+
+: "${XKCP_DIR:?XKCP_DIR must point at the pinned XKCP checkout/build}"
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+lib="$XKCP_DIR/bin/generic64/libXKCP.a"
+inc="$XKCP_DIR/bin/generic64/libXKCP.a.headers"
+[[ -f "$lib" ]] || { echo "Missing $lib; build generic64/libXKCP.a first." >&2; exit 1; }
+[[ -f "$inc/SimpleFIPS202.h" ]] || { echo "Missing $inc/SimpleFIPS202.h." >&2; exit 1; }
+
+args=()
+found=0
+for arg in "$@"; do
+  case "$arg" in
+    */XMSS/src/fips202.c) found=1 ;;
+    *) args+=("$arg") ;;
+  esac
+done
+if [[ $found -ne 1 ]]; then
+  echo "Expected the stock XMSS Keccak source in the source list." >&2
+  exit 1
+fi
+
+exec gcc "${args[@]}" "$here/xkcp_shake_shim.c" -I"$inc" "$lib"

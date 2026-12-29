@@ -1,0 +1,85 @@
+name: Accelerated XMSS SHAKE and SHA-512
+
+# Distinct workflow with its own path filter: the HSS/LMS and libcrypto
+# workflows keep their existing triggers, jobs and ownership untouched.
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths:
+      - '.github/workflows/xmss-accel.yml'
+      - '.github/replay/check_xmss_accel.py'
+      - '.github/replay/stamp_xmss_accel.py'
+      - '.github/replay/gcc-xmss-xkcp'
+      - '.github/replay/gcc-xmss-native'
+      - '.github/replay/xkcp_shake_shim.c'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xmss-accel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        # Frozen digests are supplied separately by the lead. The speed and
+        # byte-match preflight still runs on this VM and is uploaded, so the
+        # proof always matches the machine that would do the replay.
+        include:
+          - variant: XMSSMT-SHAKE256_40/2_192
+            kind: shake256
+            digest: 9f1a5e14de38d4e1da25939ed8bf9e348c9079b0dd1b747a56c1b111dc551fa8
+    env:
+      XKCP_REVISION: 79847d2922fff4470ca640dfa9de4fd9ea8be43a
+      XKCP_DIR: ${{ github.workspace }}/.xkcp
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the pinned single-state XKCP
+        if: matrix.kind != 'sha512'
+        run: |
+          git clone https://github.com/XKCP/XKCP.git "$XKCP_DIR"
+          git -C "$XKCP_DIR" checkout --detach "$XKCP_REVISION"
+          git -C "$XKCP_DIR" submodule update --init --recursive
+          test "$(git -C "$XKCP_DIR" rev-parse HEAD)" = "$XKCP_REVISION"
+          make -C "$XKCP_DIR" -j"$(nproc)" generic64/libXKCP.a
+          test -f "$XKCP_DIR/bin/generic64/libXKCP.a"
+          test -f "$XKCP_DIR/bin/generic64/libXKCP.a.headers/SimpleFIPS202.h"
+      - name: Byte-identical KAT and speedup on this VM
+        run: python3 -u .github/replay/check_xmss_accel.py --kind "${{ matrix.kind }}"
+      - name: Generate and replay a known-answer vector
+        if: matrix.digest != ''
+        env:
+          CASE: ${{ matrix.variant }}
+          EXPECTED_DIGEST: ${{ matrix.digest }}
+          KIND: ${{ matrix.kind }}
+          WRAPPER: ${{ matrix.kind == 'sha512' && 'gcc-xmss-native' || 'gcc-xmss-xkcp' }}
+        run: |
+          python3 -u .github/replay/run_xmss_libcrypto.py --repo . --out replay-results \
+            --jobs 1 --family xmss --variant "$CASE" --cc "$PWD/.github/replay/$WRAPPER"
+          safe="${CASE//\//_}"
+          echo "$EXPECTED_DIGEST  replay-results/slow/xmss/$safe/$safe.rsp" | sha256sum --check --strict
+          # The shared driver hard-codes its own accel label; restate the
+          # backend this receipt was actually produced with.
+          python3 -u .github/replay/stamp_xmss_accel.py \
+            --folder "replay-results/slow/xmss/$safe" --kind "$KIND" --pin "$XKCP_REVISION"
+          echo "safe=$safe" >> "$GITHUB_ENV"
+      - name: Note the missing frozen digest
+        if: matrix.digest == ''
+        run: echo "No frozen digest supplied for ${{ matrix.variant }}; preflight only, speed proof retained."
+      - name: Retain the speed proof and any replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-${{ env.safe }}
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: error

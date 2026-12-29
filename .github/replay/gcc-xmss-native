@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Compiler wrapper: recompile the existing vendored SHA-2 sources with native
+# code generation. No new dependency, no source change; used by the SHA-512
+# path, where external backends measured slower (OpenSSL 0.78x, CommonCrypto
+# also slower per call).
+set -euo pipefail
+
+if [[ $# -eq 1 && $1 == --version ]]; then
+  gcc --version
+  echo "xmss-native: -O3 -march=native"
+  exit 0
+fi
+
+exec gcc "$@" -O3 -march=native
