@@ -12,4 +12,4 @@ The repository did not record where this code came from. The pin above is the **
 folder was hashed and compared with the files of each upstream tag (and the current branch head) and the best match is reported. The code here is a port with local changes
 (see the family section of the category README), so a perfect match is not expected. Looked up 2026-10-21.
 
-The Haraka and Haraka-AES folders are live legacy code (they have `make` targets); the Kyber, Dilithium and SPHINCS+ round-3 folders are unwired copies of the tree at tag `pre-fips-migration`.
+Haraka and Haraka-AES have maintained Make targets. Kyber, Dilithium and round-3 SPHINCS+ are archived here for comparison. See the [legacy guide](README.md#running-the-archived-standalone-tests) for the 18 folders with standalone tests.

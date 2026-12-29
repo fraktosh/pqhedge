@@ -657,7 +657,8 @@ void walk_tree_prg_bfs(const seed_t root_seed, const salt_t salt,
                        seed_t tree_prg_seeds[PARAM_D],
                        commit_t chal_commit) {
   const uint64_t num_leafs = (1ul << PARAM_D);
-  seed_t *const seeds = (seed_t*) aligned_alloc(32, PARAM_seed_size * 3);
+  /* aligned_alloc requires a size divisible by the alignment. */
+  seed_t *const seeds = (seed_t*) aligned_alloc(32, (PARAM_seed_size * 3 + 31) & ~(size_t)31);
   uint8_t *const prev_seed = seeds[0];
   seed_t *const cur_seeds = seeds + 1;
 
@@ -851,7 +852,8 @@ void mpc_compute_plain_broadcasts(mpc_share_t const *share, mpc_helper_t const h
                             sdith_full_pubkey_t const* pk, fpoints_t alphas[PARAM_d][PARAM_t],
                             uint32_t betas [PARAM_d][PARAM_t]) {
   // x = s_A || s_B
-  uint8_t* x = (uint8_t*)aligned_alloc(32, PARAM_k + PAR_ha_nslice * 128);
+  /* aligned_alloc requires a size divisible by the alignment. */
+  uint8_t* x = (uint8_t*)aligned_alloc(32, (PARAM_k + PAR_ha_nslice * 128 + 31) & ~(size_t)31);
   uint8_t* s_A = x;
   uint8_t* s_B = x + PARAM_k;
   memcpy(s_A, share->s_A, PARAM_k);
@@ -891,7 +893,8 @@ void mpc_compute_communications(mpc_share_t const* share, bool with_offsets, mpc
                                 const fpoints_t betas[PARAM_d][PARAM_t], fpoints_t alpha[PARAM_d][PARAM_t], fpoints_t beta[PARAM_d][PARAM_t],
                                 fpoints_t v[PARAM_t], bool CONSTANT_TIME) {
   // x = s_A || s_B
-  uint8_t* x = (uint8_t*)aligned_alloc(32, PARAM_k + PAR_ha_nslice * 128);
+  /* aligned_alloc requires a size divisible by the alignment. */
+  uint8_t* x = (uint8_t*)aligned_alloc(32, (PARAM_k + PAR_ha_nslice * 128 + 31) & ~(size_t)31);
   uint8_t* s_A = x;
   uint8_t* s_B = x + PARAM_k;
   memcpy(s_A, share->s_A, PARAM_k);

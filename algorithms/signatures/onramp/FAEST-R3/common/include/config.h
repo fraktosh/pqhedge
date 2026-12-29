@@ -7,5 +7,13 @@
 #define XKCP_has_KeccakP1600times4
 
 #define HAVE_ALIGNED_ALLOC
-#define HAVE_EXPLICIT_BZERO
+
+/* Read the libc feature macros before selecting the native implementations. */
+#include <string.h>
+
+#if defined(__GLIBC__) && defined(_GNU_SOURCE)
 #define HAVE_MEMPCPY
+#if __GLIBC_PREREQ(2, 25)
+#define HAVE_EXPLICIT_BZERO
+#endif
+#endif

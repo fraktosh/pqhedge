@@ -1,9 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="../../docs/images/pqhedge-icon.svg"><img src="../../docs/images/pqhedge-icon-light.svg" alt="pqhedge" height="32" align="absmiddle"></picture> Legacy (pre-standard) code, kept for comparison
 
-Everything here is **not part of any FIPS standard**, is **not in `test-all`**, and (except the Haraka
-families) is **not wired into the Makefile**. It is kept so the pre-FIPS reference code stays available
-next to its FIPS replacement (for example to compare KATs or to reproduce older results). Git history
-before the FIPS migration is also reachable through the tag `pre-fips-migration`.
+These folders preserve earlier versions of the algorithms so you can compare their test results with newer implementations. Use the standalone instructions below for archived Kyber, Dilithium and SPHINCS+ code. The Haraka families have separate Make targets listed in the table.
 
 | Folder | What it is | Replaced by | Build targets |
 |---|---|---|---|
@@ -33,14 +30,24 @@ before the FIPS migration is also reachable through the tag `pre-fips-migration`
 | HARAKAAESp256frobust | 64 | 128 | 49856 |
 <!-- END sizes:legacy -->
 
+## Running the archived standalone tests
+
+In 18 of the 24 archived folders, `main.c` runs the test and `include/test_vectors_*.h` supplies its inputs and expected answers. From the repository root, run this example with a C11 compiler and a shell. The build creates a program named `test` in the variant folder.
+
+```sh
+cd algorithms/legacy/Kyber-round3/ml-kem-512
+cc -O2 -std=c11 -Iinclude -I. main.c src/*.c -o test -lm
+./test
+```
+
+Look for `Test Successful` at the end. The program checked the answers saved with that version. You can use the same compile and run commands inside any archived variant folder that includes `main.c`.
+
+The `SPHINCS+-128s-simple`, `SPHINCS+-192s-simple` and `SPHINCS+-256s-simple` folders in each of the SHA2 and SHAKE trees contain source and headers for comparison, without a standalone test. For the license details of those six folders, see [`UPSTREAM.md`](UPSTREAM.md).
+
+The standalone results are historical. The maintained Makefile checks cover the newer [ML-KEM](../kem/ML-KEM) and [standard signature](../signatures/standard/README.md) implementations and the Haraka targets listed above.
+
 ## Notes
-- The Kyber, Dilithium and SPHINCS+ round-3 trees are verbatim copies of the files at the tag
-  `pre-fips-migration` (`original/KEM/ML-KEM`, `original/DS/ML-DSA`, `original/DS/SLH-DSA`,
-  `original/DS/SLH-DSA-SHA2`); only their location changed. Their KATs are **not compatible** with FIPS
-  203/204/205 (different hashing and domain separation, no ML-DSA/SLH-DSA context string).
-- To build one of the unwired trees, use the Makefile rules of that tag (`git show
-  pre-fips-migration:Makefile`); the `main.c` and `test_vectors_*.h` files in each folder belong to the old
-  hand-written bare-metal tests.
+- The archived vectors belong to these earlier implementations. The final FIPS 203, 204 and 205 implementations use different hashing or inputs and have their own expected answers.
 - Haraka and Haraka-AES results and their static tests are legacy material: they are no longer part of the
   "standardized" set (`test-all`, `static-test-ds`, `tools/run_all_static_kat.sh` default expansion); they
   run only under their own targets and as extra families in `run_all_static_kat.sh`.
