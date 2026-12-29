@@ -85,7 +85,7 @@ with 32 bytes, so the explicit coins in the `.rsp` reproduce a run without a liv
 **HQC** has no explicit-randomness entry point. The harness seeds HQC's internal SHAKE-256 PRNG with `prng_init(seed, NULL, 48, 0)` and then calls the
 ordinary `crypto_kem_keypair` / `crypto_kem_enc`. **`RUN_KEYGEN=0` desync caveat:** skipping keygen does not advance the PRNG as generation did, so encaps
 starts at the wrong PRNG offset and reports a mismatch although the algorithm is correct; see "The RUN_KEYGEN=0 desync caveat" in
-[`../../docs/static-tests.md`](../../docs/static-tests.md#the-run_keygen0-desync-caveat-hqc-2025-only).
+[`../../docs/static-tests.md`](../../docs/static-tests.md#the-run_keygen0-desync-caveat-hqc-only).
 
 ## Known limitations
 
