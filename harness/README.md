@@ -44,3 +44,64 @@ exposes randomness to the harness.
 For FIPS-final and FN-DSA code the algorithm's own API is wrapped by a small per-variant compatibility header
 (`include/api.h`, `kem.h`, `sign.h`, …) so these generators and runners stay unchanged; each family's `UPSTREAM.md`
 documents the mapping.
+
+## Parsing rules and edge cases
+
+One test case is stored in each block of a vector file. Blank lines separate the blocks.
+Field names and values are separated by `=`. Files with either LF or CRLF line endings
+can be read, and the final block can be read without a trailing blank line.
+
+| Input | How it is read |
+|---|---|
+| Up to 18 decimal digits | An integer, even when the digits could also be a short hexadecimal byte string |
+| Other nonempty values | Hexadecimal bytes |
+| Empty value | An empty byte string |
+| Comment, line without `=`, or field name with at least 64 characters | Skipped |
+| More than 32 fields, an odd-length hexadecimal value, or an invalid hexadecimal character | Parse error |
+
+## Generated and reference vectors
+
+Repeatable vectors are written by `make gen-*` and then used to check whether the
+same answers are produced on replay. Extra randomness fields are stored where
+needed so the operations can be replayed with the same inputs independently
+of a live random number generator.
+
+For an independent comparison, the expected output is taken from a separate
+reference. The two `test-falcon-<size>-official` targets replay the published
+Falcon round-3 files. Other independent comparisons and their sources are
+recorded in the [validation record](../results/validation.md).
+
+## Verifying the harness
+
+### Parser and writer
+
+From the repository root, compile the self-test with a C11 compiler, then run
+it. The inputs and expected output were written separately from the parser and
+writer. Checks are listed as `ok` or `not ok`, and a nonzero exit status is
+returned if any check fails.
+
+```sh
+test_dir=$(mktemp -d)
+cc -O2 -std=c11 -Wall -Wextra -o "$test_dir/test_kat_parser" \
+   harness/test_kat_parser.c harness/kat_parser.c
+(cd "$test_dir" && ./test_kat_parser)
+```
+
+### Reproducible generation
+
+```sh
+harness/check_determinism.sh -n 5 mlkem  # short sample
+harness/check_determinism.sh             # 100 vectors per variant in the default families
+```
+
+Two sets of vectors are generated from scratch in separate directories. The
+check is passed when the requested number of records is found in each file
+and the two sets are byte-identical. The generated files can be kept with
+`-k`. Files and logs are kept automatically if a comparison fails.
+
+## Coverage of `make test-all`
+
+The aggregate covers 23 variants of ML-KEM, ML-DSA, SLH-DSA, Falcon and HQC,
+plus two official Falcon replays. At the default of 100 vectors per test,
+2,500 vectors are expected. Separate targets are provided for other groups
+and the stateful parameter sweeps. See [Makefile flags and targets](../docs/makefile-flags.md).
