@@ -20,8 +20,8 @@ jobs:
       matrix:
         include:
           - family: hss
-            variant: HSS_L2_H25_W8
-            digest: bf0ae0cc9801560cfe69467649755107d720f61bef4901b49335f9032e2df80f
+            variant: HSS_L3_H25_W4
+            digest: 8479f9ffad90b0c5f15e243eded65bfe59b98f8e1ec3a1d5b22fb7fcde3a2a90
     steps:
       - name: Check for SHA-NI
         shell: bash
