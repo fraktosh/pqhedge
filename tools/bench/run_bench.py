@@ -32,7 +32,7 @@ WRAPS = ",".join("--wrap=" + f for f in
 
 
 def sh(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+    return subprocess.run(cmd, capture_output=True, text=True, errors="backslashreplace", **kw)
 
 
 def gen_static(target, outdir, regen):
@@ -116,7 +116,7 @@ def run_ops(exe, cpu, env_extra):
         def pin():
             if cpu >= 0:
                 os.sched_setaffinity(0, {cpu})
-        r = subprocess.run([str(exe), op], capture_output=True, text=True, env=env, preexec_fn=pin, timeout=3600)
+        r = sh([str(exe), op], env=env, preexec_fn=pin, timeout=3600)
         if r.returncode != 0:
             res[op] = {"error": (r.stderr or r.stdout)[-500:].strip()}
             continue

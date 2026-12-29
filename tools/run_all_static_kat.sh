@@ -49,7 +49,8 @@
 #   -c, --cc CC          compiler                                (default: gcc)
 #       --cflags FLAGS   compiler flags                          (default: "-O2 -std=c11 -I.")
 #       --stack-kb N     stack limit (ulimit -s, KiB) for each test (default: 65536; some SNOVA level-5
-#                        ports overflow the usual 8 MiB; if the limit cannot be raised the test still runs)
+#                        ports overflow the usual 8 MiB. Requests above the hard limit are clamped with
+#                        a warning. 'unlimited' is accepted.)
 #       --list           list all known variant/family names and exit
 #   -h, --help           show this help and exit
 #
@@ -74,6 +75,11 @@ if (return 0 2>/dev/null); then
     IS_SOURCED=1
 else
     IS_SOURCED=0
+fi
+
+if (( BASH_VERSINFO[0] < 4 )); then
+    printf 'error: GNU Bash 4 or newer is required (found %s)\n' "$BASH_VERSION" >&2
+    ((IS_SOURCED)) && return 1 || exit 1
 fi
 
 # Only when executed normally -- `set -uo pipefail` here would otherwise
@@ -175,10 +181,13 @@ declare -A REPRESENTATIVE=(
 
 # Extra compile flags a family's static folder needs with plain gcc (libraries after the sources); same values as
 # the `static_gcc_flags` keys of tools/algo_registry.json. (sqisign-r3 only needs -I., which is already in the default CFLAGS.)
+#
+# For cross-compilation, the toolchain ISA flags are supplied through CFLAGS.
 declare -A FAMILY_FLAGS=(
     [sdith-r3]="-lm"
     [fndsa-exp]="-D_GNU_SOURCE -DFNDSA_AVX2=0 -DFNDSA_SSE2=0 -DFNDSA_NEON=0 -DFNDSA_RV64D=0"
     [falcon-fxp]="-D_GNU_SOURCE ntrugen/src/*.c"
+    [slhdsa-haraka-aes]="-DSPX_HARAKA_RVAES_ACCEL"
 )
 
 # Full family list, standardized + extra -- used for --list and for
@@ -249,6 +258,21 @@ while [[ $# -gt 0 ]]; do
            ((IS_SOURCED)) && return 1 || exit 1 ;;
     esac
 done
+
+if [[ "$STACK_KB" != unlimited && ! "$STACK_KB" =~ ^[1-9][0-9]*$ ]]; then
+    printf 'error: --stack-kb expects a positive integer or unlimited (got %s)\n' "$STACK_KB" >&2
+    ((IS_SOURCED)) && return 1 || exit 1
+fi
+stack_hard=$(ulimit -Hs)
+stack_limit=$STACK_KB
+if [[ "$stack_hard" =~ ^[0-9]+$ ]] && { [[ "$STACK_KB" == unlimited ]] || (( STACK_KB > stack_hard )); }; then
+    printf 'warning: stack request %s exceeds the hard limit; clamping to %s KiB\n' "$STACK_KB" "$stack_hard" >&2
+    stack_limit=$stack_hard
+fi
+if ! (ulimit -Ss "$stack_limit"); then
+    printf 'error: the stack limit could not be set to %s\n' "$stack_limit" >&2
+    ((IS_SOURCED)) && return 1 || exit 1
+fi
 
 case "$RUN_MODE" in
     all)
@@ -324,6 +348,7 @@ log_block() {
     echo "Config  : KAT_NUM=$KAT_NUM RUN_MODE=$RUN_MODE BENCHMARK_ALL=$BENCHMARK_ALL PROFILING=none (never overridden)"
     echo "          RUN_KEYGEN=$RUN_KEYGEN RUN_SIGN=$RUN_SIGN RUN_VERIFY=$RUN_VERIFY RUN_ENCAPS=$RUN_ENCAPS RUN_DECAPS=$RUN_DECAPS"
     echo "Compiler: $CC $CFLAGS *.c -o test"
+    echo "Stack (KiB): requested $STACK_KB, effective $stack_limit"
     echo "Targets : ${#TARGET_LIST[@]} requested (--targets '$TARGETS')"
     echo "================================================================================"
 } | tee "$LOGFILE"
@@ -366,13 +391,16 @@ for variant in "${TARGET_LIST[@]}"; do
         continue
     fi
 
-    if [[ ! -f "$vdir/main.c" ]]; then
-        # e.g. slhdsa-haraka-aes on non-RISC-V hosts: make exits 0 (prints its
-        # own SKIP line) but never produces vectors/static/<variant>/.
-        reason=$(grep -m1 "SKIP:" <<<"$gen_out")
-        [[ -z "$reason" ]] && reason="no vectors/static/$variant/main.c produced (unknown reason)"
+    reason=$(grep -m1 'SKIP:' <<<"$gen_out")
+    if [[ -n "$reason" ]]; then
         COUNT[SKIP]=$((COUNT[SKIP]+1))
         log_block "$variant" "$family" "SKIP" "$elapsed" "$reason" "$gen_out"
+        continue
+    fi
+    if [[ ! -f "$vdir/main.c" ]]; then
+        COUNT[GEN_FAIL]=$((COUNT[GEN_FAIL]+1))
+        FAILED_LIST+=("$variant (gen)")
+        log_block "$variant" "$family" "GEN_FAIL" "$elapsed" "no main.c was generated" "$gen_out"
         continue
     fi
 
@@ -388,7 +416,7 @@ for variant in "${TARGET_LIST[@]}"; do
     fi
 
     t0=$(date +%s.%N)
-    run_out=$(cd "$vdir" && { ulimit -s "$STACK_KB" 2>/dev/null; ./test 2>&1; })
+    run_out=$({ cd "$vdir" && ulimit -Ss "$stack_limit" && ./test; } 2>&1)
     run_rc=$?
     now=$(date +%s.%N)
     run_elapsed=$(awk -v a="$t0" -v b="$now" 'BEGIN{d=b-a; if (d<0) d=0; printf "%.2f", d}')
@@ -438,4 +466,11 @@ TOTAL=${#TARGET_LIST[@]}
     echo "================================================================================"
 } | tee -a "$LOGFILE"
 
+# Platform skips are tracked separately from failures.
+FAILED_COUNT=$(( ${COUNT[FAIL]} + ${COUNT[GEN_FAIL]} + ${COUNT[COMPILE_FAIL]} ))
+if (( FAILED_COUNT > 0 )); then
+    echo "result: FAILED -- $FAILED_COUNT of $TOTAL target(s) did not pass" | tee -a "$LOGFILE" >&2
+    ((IS_SOURCED)) && return 1 || exit 1
+fi
+echo "result: ${COUNT[PASS]} passed, ${COUNT[SKIP]} skipped, 0 failures" | tee -a "$LOGFILE"
 ((IS_SOURCED)) && return 0 || exit 0

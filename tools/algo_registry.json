@@ -1434,7 +1434,8 @@
       "extra_dirs": [
         "algorithms/signatures/onramp/MAYO/common/include",
         "algorithms/signatures/onramp/MAYO/MAYO_1/src"
-      ]
+      ],
+      "size_t_api": true
     },
     "MAYO_2": {
       "family": "mayo",
@@ -1451,7 +1452,8 @@
       "extra_dirs": [
         "algorithms/signatures/onramp/MAYO/common/include",
         "algorithms/signatures/onramp/MAYO/MAYO_2/src"
-      ]
+      ],
+      "size_t_api": true
     },
     "MAYO_3": {
       "family": "mayo",
@@ -1468,7 +1470,8 @@
       "extra_dirs": [
         "algorithms/signatures/onramp/MAYO/common/include",
         "algorithms/signatures/onramp/MAYO/MAYO_3/src"
-      ]
+      ],
+      "size_t_api": true
     },
     "MAYO_5": {
       "family": "mayo",
@@ -1485,7 +1488,8 @@
       "extra_dirs": [
         "algorithms/signatures/onramp/MAYO/common/include",
         "algorithms/signatures/onramp/MAYO/MAYO_5/src"
-      ]
+      ],
+      "size_t_api": true
     },
     "QRUOV_1_q7L10v740m100_a": {
       "family": "qruov",
@@ -2900,6 +2904,7 @@
         "api.h",
         "params.h"
       ],
+      "static_gcc_flags": "-DSPX_HARAKA_RVAES_ACCEL",
       "requires_riscv": true
     },
     "HARAKAAESp128frobust": {
@@ -2914,6 +2919,7 @@
         "api.h",
         "params.h"
       ],
+      "static_gcc_flags": "-DSPX_HARAKA_RVAES_ACCEL",
       "requires_riscv": true
     },
     "HARAKAAESp192fsimple": {
@@ -2928,6 +2934,7 @@
         "api.h",
         "params.h"
       ],
+      "static_gcc_flags": "-DSPX_HARAKA_RVAES_ACCEL",
       "requires_riscv": true
     },
     "HARAKAAESp192frobust": {
@@ -2942,6 +2949,7 @@
         "api.h",
         "params.h"
       ],
+      "static_gcc_flags": "-DSPX_HARAKA_RVAES_ACCEL",
       "requires_riscv": true
     },
     "HARAKAAESp256fsimple": {
@@ -2956,6 +2964,7 @@
         "api.h",
         "params.h"
       ],
+      "static_gcc_flags": "-DSPX_HARAKA_RVAES_ACCEL",
       "requires_riscv": true
     },
     "HARAKAAESp256frobust": {
@@ -2970,6 +2979,7 @@
         "api.h",
         "params.h"
       ],
+      "static_gcc_flags": "-DSPX_HARAKA_RVAES_ACCEL",
       "requires_riscv": true
     },
     "HQC2025_1": {
