@@ -45,7 +45,7 @@ jobs:
           done
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - name: Generate and replay a known-answer vector
         env:
