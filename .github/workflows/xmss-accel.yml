@@ -38,7 +38,7 @@ jobs:
             digest: 9f1a5e14de38d4e1da25939ed8bf9e348c9079b0dd1b747a56c1b111dc551fa8
     env:
       XKCP_REVISION: 79847d2922fff4470ca640dfa9de4fd9ea8be43a
-      XKCP_DIR: ${{ github.workspace }}/.xkcp
+      XKCP_DIR: ${{ github.workspace }}/xkcp-build
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -51,6 +51,11 @@ jobs:
           git -C "$XKCP_DIR" checkout --detach "$XKCP_REVISION"
           git -C "$XKCP_DIR" submodule update --init --recursive
           test "$(git -C "$XKCP_DIR" rev-parse HEAD)" = "$XKCP_REVISION"
+          if ! command -v xsltproc >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y xsltproc
+          fi
+          make -C "$XKCP_DIR" bin/.build/Makefile
           make -C "$XKCP_DIR" -j"$(nproc)" generic64/libXKCP.a
           test -f "$XKCP_DIR/bin/generic64/libXKCP.a"
           test -f "$XKCP_DIR/bin/generic64/libXKCP.a.headers/SimpleFIPS202.h"
