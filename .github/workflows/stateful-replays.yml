@@ -1,0 +1,67 @@
+name: Accelerated stateful KATs
+
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths:
+      - '.github/workflows/stateful-replays.yml'
+      - '.github/replay/run_stateful_variant.py'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - family: hss
+            variant: HSS_L2_H20_W8
+            digest: bb5fa4e1214ee0cda60f61959633f8d504ce398b55cf6d834c4dae9c111e4c09
+          - family: hss
+            variant: HSS_L3_H20_W8
+            digest: 3ae070e9480bd946b426bb271207a47723044dfafdb73141011cf2eb0d3220b1
+          - family: lms
+            variant: LMS_H20_W8
+            digest: c3ee6e05675e3fab2a3d66d5d234e23916b3d1cddbfd6962ad2de27762addb18
+          - family: lms
+            variant: LMS_H25_W2
+            digest: b57adc48edc707e065fbef85427001e5a0b878f08c5701ce11610c3feb0e7b5b
+    steps:
+      - name: Check for SHA-NI
+        shell: bash
+        run: |
+          lscpu
+          flags=$(awk '/^flags[[:space:]]*:/ { sub(/^[^:]*:/, ""); print; exit }' /proc/cpuinfo)
+          for capability in sha_ni sse4_1 ssse3; do
+            if ! grep -qw "$capability" <<< "$flags"; then
+              echo "::error::Missing CPU feature $capability. An accelerated replay cannot be run."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Generate and replay a known-answer vector
+        env:
+          CASE: ${{ matrix.variant }}
+          FAMILY: ${{ matrix.family }}
+          EXPECTED_DIGEST: ${{ matrix.digest }}
+          HSS_THREADS: '4'
+        run: |
+          python3 -u .github/replay/run_stateful_variant.py --repo . --out replay-results \
+            --jobs 1 --family "$FAMILY" --variant "$CASE" --cc gcc
+          echo "$EXPECTED_DIGEST  replay-results/slow/$FAMILY/$CASE/$CASE.rsp" | sha256sum --check --strict
+      - name: Retain verified replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-${{ matrix.variant }}
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: error
