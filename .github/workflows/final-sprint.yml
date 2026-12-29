@@ -1,0 +1,73 @@
+name: Final sprint (LMS_H25_W8 and XMSSMT-SHAKE_60/3_512)
+
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths:
+      - '.github/workflows/final-sprint.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lms-h25-w8:
+    name: Replay LMS_H25_W8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - name: Check for SHA-NI
+        shell: bash
+        run: |
+          lscpu
+          flags=$(awk '/^flags[[:space:]]*:/ { sub(/^[^:]*:/, ""); print; exit }' /proc/cpuinfo)
+          for capability in sha_ni sse4_1 ssse3; do
+            if ! grep -qw "$capability" <<< "$flags"; then
+              echo "::error::Missing CPU feature $capability."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run accelerated SHA-NI LMS_H25_W8
+        env:
+          HSS_THREADS: '4'
+        run: |
+          python3 -u .github/replay/run_stateful_variant.py --repo . --out replay-results \
+            --jobs 1 --family lms --variant LMS_H25_W8 --cc gcc
+      - name: Retain receipt or saved vector
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-LMS_H25_W8
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: warn
+
+  xmss-shake-60-3-512:
+    name: Generate XMSSMT-SHAKE_60/3_512
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch pinned parallel XMSS commit
+        run: git fetch --no-tags origin aeabc7c98f34b202285f942f4a0a9087f5cfcf7f
+      - name: Generate and replay XMSSMT-SHAKE_60/3_512 (4 threads)
+        env:
+          XMSS_THREADS: '4'
+        run: |
+          nproc
+          timeout 320m python3 -u .github/replay/run_xmss_pthread.py --repo . --out replay-results \
+            --jobs 1 --family xmss --variant 'XMSSMT-SHAKE_60/3_512' --cc gcc
+      - name: Retain receipt or saved vector
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-XMSSMT-SHAKE_60_3_512
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: warn
