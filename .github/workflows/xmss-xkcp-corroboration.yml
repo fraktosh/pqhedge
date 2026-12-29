@@ -1,0 +1,105 @@
+name: Independent XKCP replay for XMSSMT SHAKE256 40/2 256
+
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths: [.github/workflows/xmss-xkcp-corroboration.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: xmss-xkcp-40-2-256-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    name: Replay XMSSMT-SHAKE256_40/2_256
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    env:
+      CASE: XMSSMT-SHAKE256_40/2_256
+      SAFE_CASE: XMSSMT-SHAKE256_40_2_256
+      VECTOR_SHA256: e217e4aff2ca7889ff953d850f797c7eb58dfa656eca37aecb76f37865380db8
+      XKCP_REVISION: 79847d2922fff4470ca640dfa9de4fd9ea8be43a
+      XKCP_DIR: ${{ github.workspace }}/xkcp-build
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retrieve and check the frozen pthread vector
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52445554957 --repo "$GITHUB_REPOSITORY" \
+            --name "receipt-$SAFE_CASE" --dir "$RUNNER_TEMP/pthread-input"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import runpy
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          runner = runpy.run_path(".github/replay/run_xmss_libcrypto.py")
+          case = os.environ["CASE"]
+          safe = os.environ["SAFE_CASE"]
+          temp = Path(os.environ["RUNNER_TEMP"])
+          origin = temp / "pthread-input" / "slow" / "xmss" / safe
+          data = (origin / f"{safe}.rsp").read_bytes()
+          digest = os.environ["VECTOR_SHA256"]
+          if runner["sha256"](data) != digest:
+              raise SystemExit("Downloaded vector differs from the validated pthread vector")
+          runner["validate_vector"](data, case)
+          member = f"independent/xmss/{safe}.rsp"
+          manifest = {
+              "revision": runner["REVISION"],
+              "check_katnum": 1,
+              "files": [{"path": member, "records": 1, "sha256": digest}],
+          }
+          with ZipFile(temp / "frozen-vector.zip", "w", compression=ZIP_DEFLATED) as checkpoint:
+              checkpoint.writestr(member, data)
+              checkpoint.writestr("manifest.json", json.dumps(manifest))
+          PY
+      - name: Build the pinned single-state XKCP
+        run: |
+          git clone https://github.com/XKCP/XKCP.git "$XKCP_DIR"
+          git -C "$XKCP_DIR" checkout --detach "$XKCP_REVISION"
+          git -C "$XKCP_DIR" submodule update --init --recursive
+          test "$(git -C "$XKCP_DIR" rev-parse HEAD)" = "$XKCP_REVISION"
+          if ! command -v xsltproc >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y xsltproc
+          fi
+          make -C "$XKCP_DIR" bin/.build/Makefile
+          make -C "$XKCP_DIR" -j"$(nproc)" generic64/libXKCP.a
+          test -f "$XKCP_DIR/bin/generic64/libXKCP.a"
+          test -f "$XKCP_DIR/bin/generic64/libXKCP.a.headers/SimpleFIPS202.h"
+      - name: Check byte equality and SHAKE256 speed on this runner
+        run: |
+          python3 -u - --kind shake256 <<'PY'
+          import runpy
+
+          checker = runpy.run_path(".github/replay/check_xmss_accel.py")
+          checker["KINDS"]["shake256"]["variant"] = "XMSS-SHAKE256_10_256"
+          checker["main"]()
+          PY
+      - name: Replay the frozen vector
+        run: |
+          folder="replay-results/slow/xmss/$SAFE_CASE"
+          python3 -u .github/replay/run_xmss_libcrypto.py --repo . --out replay-results \
+            --jobs 1 --family xmss --variant "$CASE" --cc "$PWD/.github/replay/gcc-xmss-xkcp" \
+            --checkpoint "$RUNNER_TEMP/frozen-vector.zip" --checkpoint-stream independent
+          test ! -e "$folder/generate.log"
+          echo "$VECTOR_SHA256  $folder/$SAFE_CASE.rsp" | sha256sum --check --strict
+          python3 -u .github/replay/stamp_xmss_accel.py \
+            --folder "$folder" --kind shake256 --pin "$XKCP_REVISION"
+          cp "$RUNNER_TEMP/pthread-input/slow/xmss/$SAFE_CASE/passed.json" "$folder/origin.json"
+      - name: Retain the speed proof and replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-${{ env.SAFE_CASE }}
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: error
