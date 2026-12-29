@@ -1,0 +1,53 @@
+name: Accelerated XMSS SHA-256 KATs
+
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths:
+      - '.github/workflows/xmss-libcrypto.yml'
+      - '.github/replay/run_xmss_libcrypto.py'
+      - '.github/replay/gcc-xmss-libcrypto'
+      - '.github/replay/check_xmss_libcrypto.py'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: XMSS-SHA2_20_256
+            digest: c95f9d4d5ec0438fd598b49ddb5c49078a07ca5dad397705c77810b28a3881ff
+          - variant: XMSSMT-SHA2_40/2_256
+            digest: dadb987650b56f45956660beecd32c63c3b5a9e898cd76669c511039d99e4471
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify native SHA-256 backend and measure speed
+        run: |
+          pkg-config --exists libcrypto
+          python3 -u .github/replay/check_xmss_libcrypto.py
+      - name: Generate and replay a known-answer vector
+        env:
+          CASE: ${{ matrix.variant }}
+          EXPECTED_DIGEST: ${{ matrix.digest }}
+        run: |
+          python3 -u .github/replay/run_xmss_libcrypto.py --repo . --out replay-results \
+            --jobs 1 --family xmss --variant "$CASE" --cc "$PWD/.github/replay/gcc-xmss-libcrypto"
+          safe="${CASE//\//_}"
+          echo "$EXPECTED_DIGEST  replay-results/slow/xmss/$safe/$safe.rsp" | sha256sum --check --strict
+          echo "safe=$safe" >> "$GITHUB_ENV"
+      - name: Retain verified replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-${{ env.safe }}
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: error
