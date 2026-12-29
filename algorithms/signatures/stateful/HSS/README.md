@@ -33,11 +33,13 @@ means 2 levels, each `H10`/`W8`.
 
 ## `make` targets
 
-| Target | Coverage | In `test-all`? |
-|--------|----------|-----------------|
-| `test-hss` / `gen-hss` | 1 variant: `HSS_L2_H5_W8` | yes |
-| `test-hss-check` / `gen-hss-check` | 16 "fast" variants (heights 5/10 × 4 Winternitz values × levels 2/3) | no |
-| `test-hss-check-slow` / `gen-hss-check-slow` | 24 "slow" variants (heights 15/20/25 × 4 Winternitz values × levels 2/3) | no |
+| Target | Coverage | In `test-all`? | Separate verification |
+|--------|----------|-----------------| --- |
+| `test-hss` / `gen-hss` | 1 variant: `HSS_L2_H5_W8` | no | Default variant passed the post-restructure smoke run |
+| `test-hss-check` / `gen-hss-check` | 16 "fast" variants (heights 5/10 × 4 Winternitz values × levels 2/3) | no | **16/16 dynamic** sweep sets |
+| `test-hss-check-slow` / `gen-hss-check-slow` | 24 "slow" variants (heights 15/20/25 × 4 Winternitz values × levels 2/3) | no | **24/24 dynamic** sweep sets |
+
+See the [recorded sweeps](../../../../results/validation.md#2026-12-29-snapshot-137137-mixed-revision-coverage) for the portable and accelerated builds used.
 
 `KATNUM` controls the default target; the check targets use `CHECK_KATNUM`
 (default `1`) instead — e.g. `make test-hss-check CHECK_KATNUM=3`.

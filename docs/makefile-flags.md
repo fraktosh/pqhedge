@@ -42,16 +42,16 @@ make BUILD="$test_dir/build" RSPDIR="$test_dir/rsp" KATNUM=10 test-ml-kem-512
 
 ## Aggregate targets
 
-| Target | Covers | In `test-all`? |
-|---|---|---|
-| `test-all` / `gen-all` / `static-test-all` | the 23 standardized and standard-pending variants (ML-KEM 3, ML-DSA 3, SLH-DSA 12, Falcon 2, HQC 3); `test-all` also runs `test-falcon-512-official` and `test-falcon-1024-official` (the official Falcon round-3 KAT, 25 dynamic blocks / 2,500 vectors at default `KATNUM=100`) | — |
-| `test-ds`, `test-kem` | signatures (`mldsa`, `slhdsa`, `falcon`) / KEMs (`mlkem`, `hqc`) of the above | part of it |
-| `test-fndsa-exp` | experimental FN-DSA (2 variants) | no |
-| `test-falcon-fxp` (+ `gen-falcon-fxp`, `static-test-falcon-fxp`) | experimental fixed-point Falcon (2 variants); `FXP_FPR_MODE=2` fixed point (default) or `0` native double | no |
-| `test-onramp-ds` (alias `test-additional-ds`, deprecated) | the on-ramp candidates (232 variants across 18 families) | no |
-| `test-faest-decoupled` (+ `gen-faest-decoupled`) | decoupled-API FAEST signing cases (12 cases, dynamic only; no static target) | no |
-| `test-stateful-ds` | XMSS, LMS, HSS default variants (3 variants) | no |
-| `test-ascon` | ASCON (7 variants: AEAD 3, hash/XOF 4; not PQC) | no |
-| `test-slhdsa-haraka`, `test-slhdsa-haraka-aes` | legacy SPHINCS+ with Haraka (6 variants each; Haraka-AES requires a RISC-V compiler and the `zkne` extension) | no |
+| Target | Covers | In `test-all`? | Separate verification |
+|---|---|---| --- |
+| `test-all` / `gen-all` / `static-test-all` | the 23 standardized and standard-pending variants (ML-KEM 3, ML-DSA 3, SLH-DSA 12, Falcon 2, HQC 3); `test-all` also runs `test-falcon-512-official` and `test-falcon-1024-official` (the official Falcon round-3 KAT, 25 dynamic blocks / 2,500 vectors at default `KATNUM=100`) | — | — |
+| `test-ds`, `test-kem` | signatures (`mldsa`, `slhdsa`, `falcon`) / KEMs (`mlkem`, `hqc`) of the above | part of it | — |
+| `test-fndsa-exp` | experimental FN-DSA (2 variants) | no | **2/2 dynamic and static** |
+| `test-falcon-fxp` (+ `gen-falcon-fxp`, `static-test-falcon-fxp`) | experimental fixed-point Falcon (2 variants); `FXP_FPR_MODE=2` fixed point (default) or `0` native double | no | **2/2 dynamic** in each of the fixed-point and native-double modes |
+| `test-onramp-ds` (alias `test-additional-ds`, deprecated) | the on-ramp candidates (232 variants across 18 families) | no | **232/232 dynamic and static** (Apple Clang for static), with LESS_548_345 completed in a standalone dynamic run |
+| `test-faest-decoupled` (+ `gen-faest-decoupled`) | decoupled-API FAEST signing cases (12 cases, dynamic only; no static target) | no | **12/12 dynamic** |
+| `test-stateful-ds` | XMSS, LMS, HSS default variants (3 variants) | no | Three default variants passed the post-restructure smoke run |
+| `test-ascon` | ASCON (7 variants: AEAD 3, hash/XOF 4; not PQC) | no | **7/7 dynamic and static** for Ascon v1.2 |
+| `test-slhdsa-haraka`, `test-slhdsa-haraka-aes` | legacy SPHINCS+ with Haraka (6 variants each; Haraka-AES requires a RISC-V compiler and the `zkne` extension) | no | **6/6 dynamic and static** for ordinary Haraka, plus **6/6 in each mode** for Haraka-AES under RISC-V functional emulation |
 
-Each has `gen-` and (where it exists) `static-test-` equivalents. Sweeps cover 137 parameter sets across six targets at default `CHECK_KATNUM=1`: `test-xmss-check` (49), `test-xmss-check-slow` (28), `test-lms-check` (8), `test-lms-check-slow` (12), `test-hss-check` (16), and `test-hss-check-slow` (24) (see [`../algorithms/signatures/stateful/README.md`](../algorithms/signatures/stateful/README.md)).
+Each has `gen-` and (where it exists) `static-test-` equivalents. The [stateful sweep snapshot](../results/validation.md#2026-12-29-snapshot-137137-mixed-revision-coverage) records **137/137 dynamic** parameter sets verified (106 portable, 31 accelerated). The six sweep targets use `CHECK_KATNUM=1` by default: `test-xmss-check` (49), `test-xmss-check-slow` (28), `test-lms-check` (8), `test-lms-check-slow` (12), `test-hss-check` (16), and `test-hss-check-slow` (24) (see [`../algorithms/signatures/stateful/README.md`](../algorithms/signatures/stateful/README.md)).

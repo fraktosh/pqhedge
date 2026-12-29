@@ -65,11 +65,13 @@ that same state for comparison.
 
 ## `make` targets
 
-| Target | Coverage | In `test-all`? |
-|--------|----------|-----------------|
-| `test-xmss` / `gen-xmss` | 1 variant: `XMSS-SHA2_10_256` | yes |
-| `test-xmss-check` / `gen-xmss-check` | 49 "fast" variants | no |
-| `test-xmss-check-slow` / `gen-xmss-check-slow` | 28 "slow" variants | no |
+| Target | Coverage | In `test-all`? | Separate verification |
+|--------|----------|-----------------| --- |
+| `test-xmss` / `gen-xmss` | 1 variant: `XMSS-SHA2_10_256` | no | Default variant passed the post-restructure smoke run |
+| `test-xmss-check` / `gen-xmss-check` | 49 "fast" variants | no | **49/49 dynamic** sweep sets |
+| `test-xmss-check-slow` / `gen-xmss-check-slow` | 28 "slow" variants | no | **28/28 dynamic** sweep sets |
+
+See the [recorded sweeps](../../../../results/validation.md#2026-12-29-snapshot-137137-mixed-revision-coverage) for the portable and accelerated builds used.
 
 `KATNUM` controls the default target as usual; the two check targets use
 `CHECK_KATNUM` (default `1`) instead, since it's multiplied across dozens of

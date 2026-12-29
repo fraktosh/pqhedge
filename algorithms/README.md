@@ -17,11 +17,11 @@ algorithms/
 
 ## Three groups, one rule
 
-| Group | Meaning | Families | In `test-all`? |
-|---|---|---|---|
-| **Final FIPS** | published as a final Federal Information Processing Standard | ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA (FIPS 205) | yes |
-| **Selected, standard pending** | NIST selected the scheme and the standard is not final; the code is pre-standard and its KATs may not match the final standard | Falcon (→ FN-DSA, FIPS 206), HQC | yes (they were in the suite before; labelled as pending) |
-| **On-ramp candidates** | submissions to the additional digital signature process, not standards | the families in `signatures/onramp/` | no — `test-onramp-ds` |
+| Group | Meaning | Families | In `test-all`? | Separate verification |
+|---|---|---|---| --- |
+| **Final FIPS** | published as a final Federal Information Processing Standard | ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA (FIPS 205) | yes | — |
+| **Selected, standard pending** | NIST selected the scheme and the standard is not final; the code is pre-standard and its KATs may not match the final standard | Falcon (→ FN-DSA, FIPS 206), HQC | yes (they were in the suite before; labelled as pending) | — |
+| **On-ramp candidates** | submissions to the additional digital signature process, not standards | the families in `signatures/onramp/` | no — `test-onramp-ds` | **232/232 dynamic and static** (Apple Clang for static) in the on-ramp suite, plus **12/12 dynamic** FAEST-decoupled |
 
 Also outside `test-all`: the stateful hash-based signatures (a separate NIST standard, SP 800-208), ASCON, the experimental FN-DSA
 (`FNDSA-EXP`), the experimental fixed-point Falcon (`FALCON-FXP`) and everything under `legacy/`.
@@ -31,24 +31,26 @@ Also outside `test-all`: the stateful hash-based signatures (a separate NIST sta
 "Pin" is the exact upstream tag or commit recorded in the repository (see the family's `UPSTREAM.md`); "none" means none was recorded
 when the code was added. Licenses are as recorded in the tree (`LICENSE` files, SPDX tags); where neither exists it says so.
 
-| Family | Folder | Spec and status | Variants | Upstream | Pin | License | In `test-all` |
-|---|---|---|---|---|---|---|---|
-| ML-KEM | `kem/ML-KEM` | FIPS 203, final (Aug 2024) | 3 | [mlkem-native](https://github.com/pq-code-package/mlkem-native) | tag `v2.0.0`, `d1b2fe78…` | Apache-2.0 OR ISC OR MIT | yes |
-| HQC | `kem/HQC` | selected March 2025 as backup KEM; standard pending (NIST: "ongoing standardization"; no draft number confirmed) | 3 | [pqc-hqc/hqc](https://gitlab.com/pqc-hqc/hqc) | tag `v5.0.0`, `f46e542` | public domain | yes |
-| ML-DSA | `signatures/standard/ML-DSA` | FIPS 204, final (Aug 2024) | 3 | [mldsa-native](https://github.com/pq-code-package/mldsa-native) | tag `v2.0.0`, `834a90d5…` | Apache-2.0 OR ISC OR MIT | yes |
-| SLH-DSA | `signatures/standard/SLH-DSA` | FIPS 205, final (Aug 2024) | 12 | [slhdsa-c](https://github.com/pq-code-package/slhdsa-c) | commit `174c02e4…` (no tags) | Apache-2.0 OR ISC OR MIT | yes |
-| Falcon | `signatures/standard/FALCON` | round-3 submission; FN-DSA (FIPS 206) not final (NIST: "ongoing standardization"); Falcon and FN-DSA are not wire-compatible | 2 | [falcon-round3.zip](https://falcon-sign.info/falcon-round3.zip) | package SHA-256 `d625407d…` | MIT | yes |
-| Falcon fixed-point (experimental) | `signatures/standard/FALCON-FXP` | fixed-point Falcon prototype, **not** FN-DSA and not wire-compatible with round-3 Falcon | 2 | artifact of the fixed-point Falcon paper (URL / commit not recorded, see its `UPSTREAM.md`) | not recorded | MIT / public domain | no — `test-falcon-fxp` |
-| FN-DSA (experimental) | `signatures/standard/FNDSA-EXP` | best-guess pre-standard implementation, **not** FIPS 206 | 2 | [c-fn-dsa](https://github.com/pornin/c-fn-dsa) | commit `1b858880…` | public domain | no — `test-fndsa-exp` |
-| On-ramp candidates | `signatures/onramp` | NIST additional signatures: 9 candidates in round 3, CROSS and LESS round 2 only | 232 in `test-onramp-ds` (+ FAEST-decoupled 12) | see [`signatures/onramp/README.md`](signatures/onramp/README.md) | per family | per family | no |
-| XMSS | `signatures/stateful/XMSS` | NIST SP 800-208, final (Oct 2020) | 1 default (+76 via `-check`) | [xmss-reference](https://github.com/XMSS/xmss-reference) | closest match: `master` `171ccbd2…` (not a verified import point) | CC0 1.0 | no — `test-stateful-ds` |
-| LMS | `signatures/stateful/LMS` | NIST SP 800-208 | 1 default (+19) | Cisco [hash-sigs](https://github.com/cisco/hash-sigs) | closest match: `master` `cea4dda4…` (not a verified import point) | Cisco BSD-style (3-clause) | no |
-| HSS | `signatures/stateful/HSS` | NIST SP 800-208 | 1 default (+39) | Cisco hash-sigs (same library as LMS) | same as LMS | Cisco BSD-style (3-clause) | no |
-| ASCON | `symmetric/ASCON` | the code is **Ascon v1.2** (competition submission, `*v12`); NIST SP 800-232 (final, Aug 2025) defines different functions (Ascon-AEAD128, Ascon-Hash256, Ascon-XOF128, Ascon-CXOF128), so these KATs are not claimed to match SP 800-232 | 7 | [ascon-c](https://github.com/ascon/ascon-c) | closest match: tag `v1.2.5` (22 of 25 files identical) | CC0 1.0 | no — `test-ascon` |
-| Kyber (round 3) | `legacy/Kyber-round3` | pre-standard, replaced by ML-KEM | 3 | [kyber](https://github.com/pq-crystals/kyber) | closest match: `main` `3edd5af5…` | CC0 / Apache-2.0 | no |
-| Dilithium (round 3) | `legacy/Dilithium-round3` | pre-standard, replaced by ML-DSA | 3 | [dilithium](https://github.com/pq-crystals/dilithium) | closest match: `master` `d35ba3fe…` | CC0 / Apache-2.0 / GPL-2.0 | no |
-| SPHINCS+ (round 3) | `legacy/SPHINCSplus-round3-*` | pre-standard, replaced by SLH-DSA | 9 + 9 | [sphincsplus](https://github.com/sphincs/sphincsplus) | closest match: `master` `7ec789ac…` | per `LICENSE`; the `*-s-simple` files (Saarinen's early FIPS 205 code) are **unconfirmed** | no |
-| SPHINCS+ Haraka, Haraka-AES | `legacy/SLH-DSA-Haraka*` | not part of FIPS 205 | 6 + 6 | sphincsplus (same repository) | closest match: `master` `7ec789ac…` | per `LICENSE` | no |
+| Family | Folder | Spec and status | Variants | Upstream | Pin | License | In `test-all` | Separate verification |
+|---|---|---|---|---|---|---|---| --- |
+| ML-KEM | `kem/ML-KEM` | FIPS 203, final (Aug 2024) | 3 | [mlkem-native](https://github.com/pq-code-package/mlkem-native) | tag `v2.0.0`, `d1b2fe78…` | Apache-2.0 OR ISC OR MIT | yes | — |
+| HQC | `kem/HQC` | selected March 2025 as backup KEM; standard pending (NIST: "ongoing standardization"; no draft number confirmed) | 3 | [pqc-hqc/hqc](https://gitlab.com/pqc-hqc/hqc) | tag `v5.0.0`, `f46e542` | public domain | yes | — |
+| ML-DSA | `signatures/standard/ML-DSA` | FIPS 204, final (Aug 2024) | 3 | [mldsa-native](https://github.com/pq-code-package/mldsa-native) | tag `v2.0.0`, `834a90d5…` | Apache-2.0 OR ISC OR MIT | yes | — |
+| SLH-DSA | `signatures/standard/SLH-DSA` | FIPS 205, final (Aug 2024) | 12 | [slhdsa-c](https://github.com/pq-code-package/slhdsa-c) | commit `174c02e4…` (no tags) | Apache-2.0 OR ISC OR MIT | yes | — |
+| Falcon | `signatures/standard/FALCON` | round-3 submission; FN-DSA (FIPS 206) not final (NIST: "ongoing standardization"); Falcon and FN-DSA are not wire-compatible | 2 | [falcon-round3.zip](https://falcon-sign.info/falcon-round3.zip) | package SHA-256 `d625407d…` | MIT | yes | — |
+| Falcon fixed-point (experimental) | `signatures/standard/FALCON-FXP` | fixed-point Falcon prototype, **not** FN-DSA and not wire-compatible with round-3 Falcon | 2 | artifact of the fixed-point Falcon paper (URL / commit not recorded, see its `UPSTREAM.md`) | not recorded | MIT / public domain | no — `test-falcon-fxp` | **2/2 dynamic** in each of the fixed-point and native-double modes |
+| FN-DSA (experimental) | `signatures/standard/FNDSA-EXP` | best-guess pre-standard implementation, **not** FIPS 206 | 2 | [c-fn-dsa](https://github.com/pornin/c-fn-dsa) | commit `1b858880…` | public domain | no — `test-fndsa-exp` | **2/2 dynamic and static** |
+| On-ramp candidates | `signatures/onramp` | NIST additional signatures: 9 candidates in round 3, CROSS and LESS round 2 only | 232 in `test-onramp-ds` (+ FAEST-decoupled 12) | see [`signatures/onramp/README.md`](signatures/onramp/README.md) | per family | per family | no | **232/232 dynamic and static** (Apple Clang for static) in the on-ramp suite, plus **12/12 dynamic** FAEST-decoupled |
+| XMSS | `signatures/stateful/XMSS` | NIST SP 800-208, final (Oct 2020) | 1 default (+76 via `-check`) | [xmss-reference](https://github.com/XMSS/xmss-reference) | closest match: `master` `171ccbd2…` (not a verified import point) | CC0 1.0 | no — `test-stateful-ds` | **77/77 dynamic** sweep sets |
+| LMS | `signatures/stateful/LMS` | NIST SP 800-208 | 1 default (+19) | Cisco [hash-sigs](https://github.com/cisco/hash-sigs) | closest match: `master` `cea4dda4…` (not a verified import point) | Cisco BSD-style (3-clause) | no | **20/20 dynamic** sweep sets |
+| HSS | `signatures/stateful/HSS` | NIST SP 800-208 | 1 default (+39) | Cisco hash-sigs (same library as LMS) | same as LMS | Cisco BSD-style (3-clause) | no | **40/40 dynamic** sweep sets |
+| ASCON | `symmetric/ASCON` | the code is **Ascon v1.2** (competition submission, `*v12`); NIST SP 800-232 (final, Aug 2025) defines different functions (Ascon-AEAD128, Ascon-Hash256, Ascon-XOF128, Ascon-CXOF128), so these KATs are not claimed to match SP 800-232 | 7 | [ascon-c](https://github.com/ascon/ascon-c) | closest match: tag `v1.2.5` (22 of 25 files identical) | CC0 1.0 | no — `test-ascon` | **7/7 dynamic and static** for Ascon v1.2 |
+| Kyber (round 3) | `legacy/Kyber-round3` | pre-standard, replaced by ML-KEM | 3 | [kyber](https://github.com/pq-crystals/kyber) | closest match: `main` `3edd5af5…` | CC0 / Apache-2.0 | no | See [archived legacy results](../results/validation.md#authoritative-denominators) |
+| Dilithium (round 3) | `legacy/Dilithium-round3` | pre-standard, replaced by ML-DSA | 3 | [dilithium](https://github.com/pq-crystals/dilithium) | closest match: `master` `d35ba3fe…` | CC0 / Apache-2.0 / GPL-2.0 | no | See [archived legacy results](../results/validation.md#authoritative-denominators) |
+| SPHINCS+ (round 3) | `legacy/SPHINCSplus-round3-*` | pre-standard, replaced by SLH-DSA | 9 + 9 | [sphincsplus](https://github.com/sphincs/sphincsplus) | closest match: `master` `7ec789ac…` | per `LICENSE`; the `*-s-simple` files (Saarinen's early FIPS 205 code) are **unconfirmed** | no | See [archived legacy results](../results/validation.md#authoritative-denominators) |
+| SPHINCS+ Haraka, Haraka-AES | `legacy/SLH-DSA-Haraka*` | not part of FIPS 205 | 6 + 6 | sphincsplus (same repository) | closest match: `master` `7ec789ac…` | per `LICENSE` | no | **6/6 dynamic and static** for ordinary Haraka, plus **6/6 in each mode** for Haraka-AES under RISC-V functional emulation |
+
+The [stateful sweep snapshot](../results/validation.md#2026-12-29-snapshot-137137-mixed-revision-coverage) reports 106 portable and 31 accelerated sets. The [validation record](../results/validation.md) lists the revisions and environments for the other results.
 
 Per-family details (parameter sets, sizes, local patches, `make` targets, `.rsp` fields, limitations) are in the category READMEs.
 Shared framework documentation: [`../harness/README.md`](../harness/README.md), [`../docs/kat-format.md`](../docs/kat-format.md),

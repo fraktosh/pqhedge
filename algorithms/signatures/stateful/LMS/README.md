@@ -67,11 +67,13 @@ the pre-sign state.
 
 ## `make` targets
 
-| Target | Coverage | In `test-all`? |
-|--------|----------|-----------------|
-| `test-lms` / `gen-lms` | 1 variant: `LMS_H10_W8` | yes |
-| `test-lms-check` / `gen-lms-check` | 8 "fast" variants (heights 5/10 × all 4 Winternitz values) | no |
-| `test-lms-check-slow` / `gen-lms-check-slow` | 12 "slow" variants (heights 15/20/25 × all 4 Winternitz values) | no |
+| Target | Coverage | In `test-all`? | Separate verification |
+|--------|----------|-----------------| --- |
+| `test-lms` / `gen-lms` | 1 variant: `LMS_H10_W8` | no | Default variant passed the post-restructure smoke run |
+| `test-lms-check` / `gen-lms-check` | 8 "fast" variants (heights 5/10 × all 4 Winternitz values) | no | **8/8 dynamic** sweep sets |
+| `test-lms-check-slow` / `gen-lms-check-slow` | 12 "slow" variants (heights 15/20/25 × all 4 Winternitz values) | no | **12/12 dynamic** sweep sets |
+
+See the [recorded sweeps](../../../../results/validation.md#2026-12-29-snapshot-137137-mixed-revision-coverage) for the portable and accelerated builds used.
 
 `KATNUM` controls the default target; the check targets use `CHECK_KATNUM`
 (default `1`) instead — e.g. `make test-lms-check CHECK_KATNUM=3`.

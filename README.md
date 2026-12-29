@@ -43,16 +43,18 @@ Install Python 3 to generate static tests or run the result tools. The static ba
 
 A key encapsulation mechanism (KEM) lets two parties establish a shared secret. A signature lets a recipient check a message against the sender's public key. Stateful signatures also update the signing key after each use. On-ramp means a candidate family in the NIST evaluation process.
 
-| Group | Families | Status | In `test-all` |
-|---|---|---|:---:|
-| [KEM](algorithms/kem/README.md) | ML-KEM (3 variants), HQC (3) | FIPS 203 final · HQC standard pending | yes |
-| [Standard signatures](algorithms/signatures/standard/README.md) | ML-DSA (3), SLH-DSA (12), Falcon (2) | FIPS 204 / 205 final · Falcon → FN-DSA pending | yes |
-| | FN-DSA experimental (2) | pre-standard guess, **not** FIPS 206 | no |
-| | Falcon fixed-point experiment (2) | experimental arithmetic implementation | no |
-| [On-ramp signatures](algorithms/signatures/onramp/README.md) | FAEST, MAYO, MQOM, QR-UOV, SDitH, SNOVA, SQIsign, UOV, HAWK, CROSS, LESS (232 variants) | NIST additional signatures: candidates | no |
-| [Stateful signatures](algorithms/signatures/stateful/README.md) | XMSS, LMS, HSS | NIST SP 800-208 | no |
-| [Symmetric](algorithms/symmetric/README.md) | ASCON v1.2 (7) | not PQC | no |
-| [Legacy](algorithms/legacy/README.md) | Kyber, Dilithium, SPHINCS+ (round 3, Haraka) | pre-standard, kept for comparison | no |
+| Group | Families | Status | In `test-all` | Separate verification |
+|---|---|---|:---:| --- |
+| [KEM](algorithms/kem/README.md) | ML-KEM (3 variants), HQC (3) | FIPS 203 final · HQC standard pending | yes | — |
+| [Standard signatures](algorithms/signatures/standard/README.md) | ML-DSA (3), SLH-DSA (12), Falcon (2) | FIPS 204 / 205 final · Falcon → FN-DSA pending | yes | — |
+| | FN-DSA experimental (2) | pre-standard guess, **not** FIPS 206 | no | **2/2 dynamic and static** |
+| | Falcon fixed-point experiment (2) | experimental arithmetic implementation | no | **2/2 dynamic** in each of the fixed-point and native-double modes |
+| [On-ramp signatures](algorithms/signatures/onramp/README.md) | FAEST, MAYO, MQOM, QR-UOV, SDitH, SNOVA, SQIsign, UOV, HAWK, CROSS, LESS (232 variants) | NIST additional signatures: candidates | no | **232/232 dynamic and static** (Apple Clang for static) in the on-ramp suite, plus **12/12 dynamic** FAEST-decoupled |
+| [Stateful signatures](algorithms/signatures/stateful/README.md) | XMSS, LMS, HSS | NIST SP 800-208 | no | [**137/137 dynamic sweep sets** (106 portable, 31 accelerated)](results/validation.md#2026-12-29-snapshot-137137-mixed-revision-coverage) |
+| [Symmetric](algorithms/symmetric/README.md) | ASCON v1.2 (7) | not PQC | no | **7/7 dynamic and static** for Ascon v1.2 |
+| [Legacy](algorithms/legacy/README.md) | Kyber, Dilithium, SPHINCS+ (round 3, Haraka) | pre-standard, kept for comparison | no | **6/6 dynamic and static** for ordinary Haraka, plus **6/6 in each mode** for Haraka-AES under RISC-V functional emulation. **18/24** archived trees built and self-verified standalone; 6 are source-only. |
+
+The [validation record](results/validation.md) lists the revisions, platforms and scope of these runs.
 
 Upstream, pinned version and licence of every family: [`docs/coverage.md`](docs/coverage.md) and [`algorithms/README.md`](algorithms/README.md).
 

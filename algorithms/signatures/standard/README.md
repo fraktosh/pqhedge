@@ -4,13 +4,15 @@ Scope: the signature families of the "standardized" suite. They are compiled wit
 `harness/gen/main_*.c` (testing); see [`../../../docs/kat-format.md`](../../../docs/kat-format.md), [`../../../harness/README.md`](../../../harness/README.md)
 and the [root README](../../../README.md) for the `make` targets. Provenance of every family: [`../../README.md`](../../README.md).
 
-| Family | Status (NIST, checked 2026-10-20) | Variants | In `test-all` |
-|---|---|---|---|
-| [ML-DSA](ML-DSA/UPSTREAM.md) | **FIPS 204, final** (August 2024) | 3 (ML-DSA-44, -65, -87) | yes |
-| [SLH-DSA](SLH-DSA/UPSTREAM.md) | **FIPS 205, final** (August 2024) | 12 (SHA2 / SHAKE × 128 / 192 / 256 × s / f) | yes |
-| [Falcon](FALCON/UPSTREAM.md) | round-3 submission, **basis of the upcoming FN-DSA (FIPS 206), which is not a final standard** (NIST: "selected for ongoing standardization"; no FIPS 206 draft was found) — Falcon and FN-DSA are not wire-compatible | 2 (falcon-512, -1024) | yes, labelled as pending |
-| [Falcon fixed-point](FALCON-FXP/UPSTREAM.md) | **experimental**: fixed-point Falcon prototype (De Almeida Braga, Fouque, Lachguel, Prest); not FN-DSA, not wire-compatible with the round-3 Falcon | 2 (falcon-fxp-512, -1024) | **no** — `make test-falcon-fxp` |
-| [FN-DSA experimental](FNDSA-EXP/UPSTREAM.md) | **pre-standard, experimental**: Thomas Pornin's best-guess implementation of the FN-DSA draft, not FIPS 206 | 2 (fndsa-exp-512, -1024) | **no** — `make test-fndsa-exp` |
+| Family | Status (NIST, checked 2026-10-20) | Variants | In `test-all` | Separate verification |
+|---|---|---|---| --- |
+| [ML-DSA](ML-DSA/UPSTREAM.md) | **FIPS 204, final** (August 2024) | 3 (ML-DSA-44, -65, -87) | yes | — |
+| [SLH-DSA](SLH-DSA/UPSTREAM.md) | **FIPS 205, final** (August 2024) | 12 (SHA2 / SHAKE × 128 / 192 / 256 × s / f) | yes | — |
+| [Falcon](FALCON/UPSTREAM.md) | round-3 submission, **basis of the upcoming FN-DSA (FIPS 206), which is not a final standard** (NIST: "selected for ongoing standardization"; no FIPS 206 draft was found) — Falcon and FN-DSA are not wire-compatible | 2 (falcon-512, -1024) | yes, labelled as pending | — |
+| [Falcon fixed-point](FALCON-FXP/UPSTREAM.md) | **experimental**: fixed-point Falcon prototype (De Almeida Braga, Fouque, Lachguel, Prest); not FN-DSA, not wire-compatible with the round-3 Falcon | 2 (falcon-fxp-512, -1024) | **no** — `make test-falcon-fxp` | **2/2 dynamic** in each of the fixed-point and native-double modes |
+| [FN-DSA experimental](FNDSA-EXP/UPSTREAM.md) | **pre-standard, experimental**: Thomas Pornin's best-guess implementation of the FN-DSA draft, not FIPS 206 | 2 (fndsa-exp-512, -1024) | **no** — `make test-fndsa-exp` | **2/2 dynamic and static** |
+
+See the [validation record](../../../results/validation.md) for recorded runs.
 
 Related categories that are *not* part of `test-all`: the on-ramp candidates ([`../onramp/`](../onramp/README.md)), the stateful hash-based
 signatures ([`../stateful/`](../stateful/README.md)) and the pre-standard code in [`../../legacy/`](../../legacy/README.md).

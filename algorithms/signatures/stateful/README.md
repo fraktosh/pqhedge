@@ -15,11 +15,13 @@ The sources are compiled with `harness/gen/PQCgenKAT_sign_*.c` / `harness/gen/ma
 
 ## Families
 
-| Family | Upstream | Closest upstream state found | License | Default variant (`test-stateful-ds`) | More via `-check` / `-check-slow` |
-|---|---|---|---|---|---|
-| XMSS / XMSS^MT | [xmss-reference](https://github.com/XMSS/xmss-reference) | closest match: `master` `171ccbd2…` (17 of 28 files identical) | CC0 1.0 ([`XMSS/LICENSE`](XMSS/LICENSE)) | `XMSS-SHA2_10_256` | 76 |
-| LMS | Cisco [hash-sigs](https://github.com/cisco/hash-sigs) | closest match: `master` `cea4dda4…` (33 of 49 files identical) | Cisco 3-clause BSD-style ([`LMS/LICENSE`](LMS/LICENSE)) | `LMS_H10_W8` | 19 |
-| HSS | Cisco hash-sigs (same library as LMS, `levels` ≥ 2) | same as LMS | Cisco 3-clause BSD-style ([`HSS/LICENSE`](HSS/LICENSE)) | `HSS_L2_H5_W8` | 39 |
+| Family | Upstream | Closest upstream state found | License | Default variant (`test-stateful-ds`) | More via `-check` / `-check-slow` | Dynamic sweep verification |
+|---|---|---|---|---|---| --- |
+| XMSS / XMSS^MT | [xmss-reference](https://github.com/XMSS/xmss-reference) | closest match: `master` `171ccbd2…` (17 of 28 files identical) | CC0 1.0 ([`XMSS/LICENSE`](XMSS/LICENSE)) | `XMSS-SHA2_10_256` | 76 | **77/77** |
+| LMS | Cisco [hash-sigs](https://github.com/cisco/hash-sigs) | closest match: `master` `cea4dda4…` (33 of 49 files identical) | Cisco 3-clause BSD-style ([`LMS/LICENSE`](LMS/LICENSE)) | `LMS_H10_W8` | 19 | **20/20** |
+| HSS | Cisco hash-sigs (same library as LMS, `levels` ≥ 2) | same as LMS | Cisco 3-clause BSD-style ([`HSS/LICENSE`](HSS/LICENSE)) | `HSS_L2_H5_W8` | 39 | **40/40** |
+
+The [recorded sweeps](../../../results/validation.md#2026-12-29-snapshot-137137-mixed-revision-coverage) verified all 137 sets, with 106 on the portable build and 31 on accelerated builds.
 
 - **Security assumption:** hash-function security (Merkle trees of one-time signatures); no number-theoretic assumption.
 - **Local patches:** a small adapter (`crypto_bridge.c`, `api.h`) per default variant that pins one parameter set and exposes the fixed-size
@@ -50,7 +52,7 @@ All `.rsp` files carry `count`, `seed`, `mlen`, `msg`, `pk`, `sk`, `smlen`, `sm`
 ## Known limitations
 
 - Only the three default variants are covered by `test-stateful-ds` and the static tests; the full parameter spaces are exercised only by the on-demand `-check` / `-check-slow`
-  sweeps (not run in the FIPS migration; `test-stateful-ds` itself was run at `KATNUM=10` after the restructure and passed).
+  sweeps. The three default variants also passed the post-restructure smoke run at `KATNUM=10`.
 - The state-handling requirements of stateful schemes (never reusing a one-time key) are outside what a KAT suite checks.
 - The exact upstream version of the vendored libraries was not recorded; the table gives the closest matches found.
 
