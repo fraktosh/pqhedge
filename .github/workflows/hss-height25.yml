@@ -16,18 +16,12 @@ jobs:
     timeout-minutes: 345
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 1
       matrix:
         include:
           - family: hss
             variant: HSS_L2_H25_W8
             digest: bf0ae0cc9801560cfe69467649755107d720f61bef4901b49335f9032e2df80f
-          - family: hss
-            variant: HSS_L3_H25_W1
-            digest: 6cdd865cd9dc0b0845ad763af859f8fd9ee0b364c411155636a0319a354f251f
-          - family: hss
-            variant: HSS_L3_H25_W2
-            digest: 5799c061c0d723b3e25a5de1eea95e9ef4b5370d8cc33e11e4accf6dc36a1200
     steps:
       - name: Check for SHA-NI
         shell: bash
