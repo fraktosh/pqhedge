@@ -12,7 +12,10 @@ All flags can be set on the command line and override the defaults. `make help` 
 | `RUN_ENCAPS` / `RUN_DECAPS` | `1` | Test encapsulation / decapsulation (KEM), and ASCON's encrypt / decrypt |
 | `DEBUG` | `0` | Print hex of inputs / outputs on failure |
 | `MLEN` | `33` | Message length (bytes) used during generation |
-| `CC` / `CFLAGS` | `gcc` / `-O2 -std=c11 …` | Compiler / flags |
+| `CC` / `CFLAGS` | Make's default `cc` / `-O2 -std=c11 …` | Compiler and flags. A specific compiler can be selected with `CC=gcc` or `CC=clang`. |
+| `BUILD` | `build` | Directory for compiled generator and runner binaries |
+| `RSPDIR` | `vectors/rsp` | Directory for generated `.rsp` vector files (must be overridden together with `BUILD`) |
+| `FXP_FPR_MODE` | `2` | Fixed-point Falcon arithmetic mode: `2` fixed-point (default) or `0` native double |
 | `STATIC_KATNUM` | `1` | Vectors baked into a static test (see [`static-tests.md`](static-tests.md)) |
 | `STATICDIR` | `vectors/static` | Output directory of static tests |
 | `PROFILING` | `none` | Cycle-counter profile baked into a static test (see [`static-tests.md`](static-tests.md)) |
@@ -27,21 +30,28 @@ make test-hawk-256 RUN_KEYGEN=0 RUN_SIGN=1 RUN_VERIFY=1
 
 # Cross-compile
 make test-all CC=arm-linux-gnueabihf-gcc CFLAGS="-O2 -std=c11"
+
+# Change vector count in an isolated pair of output directories
+test_dir=$(mktemp -d)
+make BUILD="$test_dir/build" RSPDIR="$test_dir/rsp" KATNUM=10 test-ml-kem-512
 ```
 
-> `KATNUM` must match between generation and testing: the test binary stops after reading `KATNUM` entries from the `.rsp` file.
+> `KATNUM`, `MLEN`, and `RSP_PATH` are compiled into each generator binary under `build/`, and the test binary stops after reading `KATNUM` entries from the `.rsp` file. When changing `KATNUM` (or `MLEN`), run `make clean clean-rsp` first or override **both** `BUILD` and `RSPDIR` together. Overriding `RSPDIR` alone is ignored by an already-compiled generator binary.
+>
+> For a quick first run, use `make test-ml-kem-512` (100 vectors, expected output `Total : 100 vectors, 0 failures`).
 
 ## Aggregate targets
 
 | Target | Covers | In `test-all`? |
 |---|---|---|
-| `test-all` / `gen-all` / `static-test-all` | the 23 standardized and standard-pending variants (ML-KEM 3, ML-DSA 3, SLH-DSA 12, Falcon 2, HQC 3); `test-all` also runs `test-falcon-512-official` and `test-falcon-1024-official` (the official Falcon round-3 KAT) | — |
+| `test-all` / `gen-all` / `static-test-all` | the 23 standardized and standard-pending variants (ML-KEM 3, ML-DSA 3, SLH-DSA 12, Falcon 2, HQC 3); `test-all` also runs `test-falcon-512-official` and `test-falcon-1024-official` (the official Falcon round-3 KAT, 25 dynamic blocks / 2,500 vectors at default `KATNUM=100`) | — |
 | `test-ds`, `test-kem` | signatures (`mldsa`, `slhdsa`, `falcon`) / KEMs (`mlkem`, `hqc`) of the above | part of it |
 | `test-fndsa-exp` | experimental FN-DSA (2 variants) | no |
 | `test-falcon-fxp` (+ `gen-falcon-fxp`, `static-test-falcon-fxp`) | experimental fixed-point Falcon (2 variants); `FXP_FPR_MODE=2` fixed point (default) or `0` native double | no |
-| `test-onramp-ds` (alias `test-additional-ds`, deprecated) | the on-ramp candidates (232 variants) | no |
-| `test-stateful-ds` | XMSS, LMS, HSS default variants | no |
-| `test-ascon` | ASCON (7 variants, not PQC) | no |
-| `test-slhdsa-haraka`, `test-slhdsa-haraka-aes` | legacy SPHINCS+ with Haraka | no |
+| `test-onramp-ds` (alias `test-additional-ds`, deprecated) | the on-ramp candidates (232 variants across 18 families) | no |
+| `test-faest-decoupled` (+ `gen-faest-decoupled`) | decoupled-API FAEST signing cases (12 cases, dynamic only; no static target) | no |
+| `test-stateful-ds` | XMSS, LMS, HSS default variants (3 variants) | no |
+| `test-ascon` | ASCON (7 variants: AEAD 3, hash/XOF 4; not PQC) | no |
+| `test-slhdsa-haraka`, `test-slhdsa-haraka-aes` | legacy SPHINCS+ with Haraka (6 variants each; Haraka-AES requires a RISC-V compiler and the `zkne` extension) | no |
 
-Each has `gen-` and (where it exists) `static-test-` equivalents. Sweeps: `test-xmss-check`, `test-lms-check-slow`, … (see [`../algorithms/signatures/stateful/README.md`](../algorithms/signatures/stateful/README.md)).
+Each has `gen-` and (where it exists) `static-test-` equivalents. Sweeps cover 137 parameter sets across six targets at default `CHECK_KATNUM=1`: `test-xmss-check` (49), `test-xmss-check-slow` (28), `test-lms-check` (8), `test-lms-check-slow` (12), `test-hss-check` (16), and `test-hss-check-slow` (24) (see [`../algorithms/signatures/stateful/README.md`](../algorithms/signatures/stateful/README.md)).

@@ -43,9 +43,7 @@ calls onto the library:
   from `sig_rnd`, pk/sk/sm compared byte for byte, then verified): 0 mismatches for all 12 variants.
 
 ## Notes
-- The pre-FIPS SPHINCS+ SHA2/SHAKE round-3 trees (and the earlier partial `s`-size FIPS 205 wrappers)
-  that used to live in `algorithms/signatures/standard/SLH-DSA` and `algorithms/signatures/standard/SLH-DSA-SHA2` are preserved in git history at
-  the `pre-fips-migration` tag. The `robust` mode is not part of FIPS 205 and is no longer provided.
+- The [SPHINCS+ SHA2 archive](../../../legacy/SPHINCSplus-round3-SHA2) and [SHAKE archive](../../../legacy/SPHINCSplus-round3-SHAKE) preserve the earlier code, including partial `s`-size wrappers. The `robust` variants are in those archives. FIPS 205 uses the `simple` construction.
 - `algorithms/legacy/SLH-DSA-Haraka` and `algorithms/legacy/SLH-DSA-Haraka-AES` (SPHINCS+ with Haraka) are NOT part
   of FIPS 205; they stay in place as legacy code, outside `test-all`.
 - HashSLH-DSA (`slh_prehash.c`) is compiled but not exercised by the KAT harness.

@@ -9,37 +9,46 @@
 
 **Post-quantum KAT golden model and bare-metal test suite**
 
-Software side of a hardware/software co-design effort on post-quantum cryptography:
+pqhedge provides reference answers for people building or testing post-quantum cryptography. A **known-answer test (KAT)** runs an operation with fixed inputs and checks whether each byte of the result matches the expected answer. A **test vector** is one set of inputs and expected answers. For example, a key exchange test can check that both parties arrive at the same shared secret.
 
-- **reference implementations** of the NIST PQC algorithms (portable C, no external libraries);
-- **one KAT framework** (Known Answer Tests) around all of them: generate deterministic `.rsp` vectors, replay them byte for byte;
-- **a static-test generator** that turns every test into a self-contained, no-file-I/O program, ready for bare-metal targets;
-- **a host benchmark** (time, stack, heap, code size).
+- **Reference implementations** give you C code to run and compare with your own implementation.
+- **The test harness** generates repeatable inputs and expected answers in `.rsp` files, then reads those files and compares the results byte for byte.
+- **The static-test generator** embeds the vectors for supported tests in a standalone C program. The program can run on a bare-metal target, such as a processor without an operating system or filesystem.
+- **The host benchmark** records how long operations take and how much memory and code space they use on the computer running the test.
 
-Software only: nothing here depends on or measures hardware. Everything is driven by the top-level `Makefile`.
+Run the test and build commands from the repository root, where the `Makefile` lives. The host tests run on a regular computer. The generated static tests provide a starting point for checking other targets.
 
 > **Status wording.** Only ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) are final standards here. Falcon (→ FN-DSA, FIPS 206) and HQC are
 > *selected, standard pending*; the NIST additional signatures are *candidates*. Status checked on NIST's CSRC pages on 2026-10-20.
 
 ## Quick start
 
+Start with one build and replay using a C compiler and GNU Make. On a fresh checkout, this command generates 100 vectors for ML-KEM-512 and checks key generation and both sides of the key exchange.
+
 ```bash
-make test-all                       # generate + replay the 23 standardized variants (100 vectors each)
-make test-ml-kem-512                # one variant
-make static-test-ml-kem-512         # bare-metal style test into vectors/static/ml-kem-512/
-make help                           # all targets
+make test-ml-kem-512
 ```
 
-Requirements: `gcc`, `make` (and `python3` for benchmark / report scripts). More recipes (on-ramp, stateful, ASCON, static batch runner,
-benchmark, cleanup) and the target naming scheme: **[`docs/running.md`](docs/running.md)**.
+A successful run is reported as `100 vectors, 0 failures`. Compiled programs are saved in `build/` and vectors in `vectors/rsp/`. If a different vector count was used earlier, a fresh checkout or `make clean clean-rsp` can be used before testing again. Both the old programs and their vectors need to be cleared because the count is set when the generator is built.
+
+```bash
+make test-all                # 23 parameter sets and two official Falcon replays, 100 vectors each
+make static-test-ml-kem-512  # generate C files under vectors/static/ml-kem-512/
+make help                    # list the available targets
+```
+
+Install Python 3 to generate static tests or run the result tools. The static batch runner requires Bash 4 or newer, and the host benchmark uses Linux and GNU build tools. For commands for the other test groups, platform details, and help reading failures, see [`docs/running.md`](docs/running.md).
 
 ## What is in it
+
+A key encapsulation mechanism (KEM) lets two parties establish a shared secret. A signature lets a recipient check a message against the sender's public key. Stateful signatures also update the signing key after each use. On-ramp means a candidate family in the NIST evaluation process.
 
 | Group | Families | Status | In `test-all` |
 |---|---|---|:---:|
 | [KEM](algorithms/kem/README.md) | ML-KEM (3 variants), HQC (3) | FIPS 203 final · HQC standard pending | yes |
 | [Standard signatures](algorithms/signatures/standard/README.md) | ML-DSA (3), SLH-DSA (12), Falcon (2) | FIPS 204 / 205 final · Falcon → FN-DSA pending | yes |
 | | FN-DSA experimental (2) | pre-standard guess, **not** FIPS 206 | no |
+| | Falcon fixed-point experiment (2) | experimental arithmetic implementation | no |
 | [On-ramp signatures](algorithms/signatures/onramp/README.md) | FAEST, MAYO, MQOM, QR-UOV, SDitH, SNOVA, SQIsign, UOV, HAWK, CROSS, LESS (232 variants) | NIST additional signatures: candidates | no |
 | [Stateful signatures](algorithms/signatures/stateful/README.md) | XMSS, LMS, HSS | NIST SP 800-208 | no |
 | [Symmetric](algorithms/symmetric/README.md) | ASCON v1.2 (7) | not PQC | no |
@@ -49,7 +58,7 @@ Upstream, pinned version and licence of every family: [`docs/coverage.md`](docs/
 
 ## Results at a glance
 
-Host reference C, `-O2`, single run (Intel Core Ultra 7 155H, WSL2). Full tables, method and raw data: **[`results/README.md`](results/README.md)**.
+These times come from one historical run of the C reference code on an Intel Core Ultra 7 155H under WSL2, compiled with `-O2`. The columns show milliseconds per operation and the sizes in bytes of the public key (`pk`) and the ciphertext (`ct`) or signature (`sig`). See [`results/README.md`](results/README.md) for the measurement method and full tables, and [`results/validation.md`](results/validation.md) for correctness results and vector sources.
 
 | Variant | keygen (ms) | sign / encaps (ms) | verify / decaps (ms) | pk (B) | ct / sig (B) |
 |---|---:|---:|---:|---:|---:|

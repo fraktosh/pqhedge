@@ -8,12 +8,12 @@ source files. The output layout matches what a target project (e.g.
 `cva6/tests/<variant>/`) expects, so you can copy the generated folder
 straight in.
 
-Covers every variant in `tools/algo_registry.json` (279 entries): the 23 standardized /
+Covers every variant in `tools/algo_registry.json` (281 unique variants across 34 family entries, 32 of which own variants; `slhdsa-sha2` and `slhdsa-shake` are alias partitions of `slhdsa`): the 23 standardized /
 standard-pending variants (ML-KEM, ML-DSA, the 12 FIPS 205 SLH-DSA sets, Falcon,
-HQC — this is the set `static-test-all` builds), plus the experimental FN-DSA variants,
+HQC — this is the set `static-test-all` builds), plus the experimental FN-DSA and fixed-point Falcon variants,
 the legacy Haraka families, the on-ramp candidate signatures, one default variant each
 from XMSS/LMS/HSS, and 7 ASCON variants (not PQC at all) — none of which are part of
-`static-test-all`. See [Supported families](#supported-families) below.
+`static-test-all`. The 12 `test-faest-decoupled` dynamic cases and the 137 stateful parameter sweeps do not have static targets. See [Supported families](#supported-families) below.
 
 **XMSS/LMS/HSS are a special case.** Their real APIs are
 runtime-parametrized (one shared source tree covers every parameter set,
@@ -55,7 +55,7 @@ Two files drive everything:
 ## Quick start
 
 From the repository root (the directory containing the top-level `Makefile`), via Makefile (recommended — this is what wires in
-`KATNUM`/`RUN_*` consistently with the rest of the repo's targets):
+`KATNUM`/`RUN_*` consistently with the rest of the repo's targets). Requirements: Python 3, GNU Make, and a C11 compiler (plus GNU Bash 4+ for `tools/run_all_static_kat.sh`; see [`running.md`](running.md)).
 
 ```sh
 # one specific variant, 1 KAT vector (the default)
@@ -69,12 +69,12 @@ make static-test-mlkem STATIC_KATNUM=10
 make static-test-all STATIC_KATNUM=5
 
 # non-standardized / separate-category families, each with their own aggregate
-make static-test-onramp-ds STATIC_KATNUM=5   # CROSS, HAWK, LESS, FAEST
-make static-test-stateful-ds STATIC_KATNUM=5      # XMSS, LMS, HSS
-make static-test-ascon STATIC_KATNUM=5            # ASCON AEAD + hash/XOF
+make static-test-onramp-ds STATIC_KATNUM=5   # 232 on-ramp variants (18 families)
+make static-test-stateful-ds STATIC_KATNUM=5      # XMSS, LMS, HSS (3 default variants)
+make static-test-ascon STATIC_KATNUM=5            # ASCON AEAD + hash/XOF (7 variants)
 
 # only test keygen + sign, skip verify (baked into main.c as #define RUN_VERIFY 0)
-make static-test-ML-DSA-5 RUN_VERIFY=0
+make static-test-ML-DSA-44 RUN_VERIFY=0
 
 # HQC as one combined family (like the existing `test-hqc` dynamic target)
 make static-test-hqc STATIC_KATNUM=3
@@ -95,7 +95,7 @@ Or call the script directly (same thing, more explicit flags):
 
 ```sh
 python3 tools/gen_static_test.py \
-    --target ml-kem-512 ML-DSA-5 \
+    --target ml-kem-512 ML-DSA-44 \
     --kat-num 10 \
     --run-keygen 1 --run-encaps 1 --run-decaps 0 \
     --run-sign 1 --run-verify 1 \
@@ -103,8 +103,10 @@ python3 tools/gen_static_test.py \
 ```
 
 `--target` accepts family names (`mlkem`, `mldsa`, `falcon`, ...) and/or
-specific variant names (`ml-kem-512`, `ML-DSA-5`, `CROSS_1_RSDP_b`, ...) in
-any mix — repeat it or list several after one `--target`.
+specific variant names (`ml-kem-512`, `ML-DSA-44`, `CROSS_1_RSDP_b`, ...) in
+any mix. Multiple names can be listed after one `--target`.
+
+Static vectors and generator binaries are produced in temporary directories. The dynamic vectors are left in place. See [changing the vector count](running.md#changing-the-vector-count-safely) when the dynamic count is changed.
 
 ## What gets generated
 
@@ -179,7 +181,7 @@ dynamic test (`harness/gen/main_hqc2025.c`) does *not* call `crypto_sign_keypair
 when `RUN_KEYGEN=0`. With `RUN_KEYGEN=0`, the subsequent encaps call starts
 from the wrong PRNG offset and **will report a mismatch even though the
 algorithm itself is correct.** This isn't a bug in the generator — the same
-combination already behaves this way in `make test-hqc2025 RUN_KEYGEN=0`
+combination already behaves this way in `make test-hqc RUN_KEYGEN=0`
 today. If you need to test encaps in isolation, leave `RUN_KEYGEN=1`.
 
 ## Supported families
@@ -243,9 +245,15 @@ informational: the generator prints it, and the static folder must be compiled a
 the sources). Example: `make static-test-onramp-ds` now also covers MQOM and the seven `*-R3` families (family keys
 `mayo-r3`, `uov-r3`, `snova-r3`, `qruov-r3`, `sdith-r3`, `sqisign-r3`, `faest-r3`; per-variant targets `static-test-<V>-R3`).
 
-Verified on an x86_64 host during the FIPS migration (`tools/run_all_static_kat.sh`, 1 KAT vector, log summaries in
+> **Static-folder boundary:** `tools/gen_static_test.py` copies whole variant source trees (including any third-party documentation such as `README.md` inside nested subdirectories) into `vectors/static/<variant>/`. `/vectors/static/` is git-ignored and should remain ignored so generated folders and third-party docs are not committed.
+
+> **Known GCC 14 issue (MAYO):** On baseline `287be78` and `9a04df6e`, under GNU `gcc-14` (`14.1.0`), the generated static `main.c` for `MAYO_1`, `MAYO_2`, `MAYO_3`, and `MAYO_5` fails to compile because `smlen` and `mlen1` are declared as `unsigned long long` instead of `size_t`, and GCC 14 treats `-Wincompatible-pointer-types` as an error by default (Apple Clang 15 emits warnings only and passes). Fixed in **Tooling PR #4** at `a8c3881c9cf84d14bb84ea87d5bd4a5303f9caf1`: owner measurement on integrated content (`53759fba...`, two tools blobs byte-identical to `a8c3881c`) gives a direct count of **`232/232` on-ramp static variants PASS** under GNU `gcc-14` (`275 PASS / 6 SKIP / 0 COMPILE_FAIL`), with independent committed-SHA confirmation scoped to **`9/9` PASS** (standalone second-member full `232/232` sweep not run). See [`../results/validation.md`](../results/validation.md).
+
+> **Stack limits and macOS Bash 3.2:** On stock macOS (Bash 3.2), updated revisions of `tools/run_all_static_kat.sh` refuse to start with exit status `1` because associative arrays require GNU Bash 4+. Consequently, the runner's stack clamp is unreachable under stock Bash 3.2; run `make static-test-<variant>` directly and execute with `ulimit -s 65532` (macOS's kernel hard cap, 4 KiB below `65536`), or invoke the runner with GNU Bash 4+.
+
+Historical verification on a Linux x86_64 host (2026-10-20/21, `tools/run_all_static_kat.sh`, 1 KAT vector, log summaries in
 [`../results/validation.md`](../results/validation.md)): the 23 standard variants, the 2 FN-DSA variants, and a sample of the
-moved families (CROSS, LESS, HAWK, the Haraka family, HQC); afterwards also all 232 on-ramp variants (228 with the default stack; the 4 older SNOVA level-5 variants need `ulimit -s 65536`, which this runner does not set). `slhdsa-haraka-aes` needs RISC-V hardware to even produce KAT data (see the table above).
+moved families (CROSS, LESS, HAWK, the Haraka family, HQC) passed; all 232 on-ramp variants were subsequently run (228 passed with the default 8 MiB stack, and the 4 older SNOVA level-5 variants passed with `ulimit -s 65536`). `slhdsa-haraka-aes` requires a RISC-V `zkne` (`aes64esm`) environment to produce KAT data (see the table above). Note that `ulimit -s 65536` exceeds macOS's hard stack cap of `65532` KiB, so stack limits are host-dependent. For the 2026-12-28 multi-platform verification records, see [`../results/validation.md`](../results/validation.md).
 
 ## Adding a new family
 
@@ -253,7 +261,7 @@ moved families (CROSS, LESS, HAWK, the Haraka family, HQC); afterwards also all 
    (keypair/sign/verify or keypair/enc/dec signature, explicit-randomness or
    DRBG-reseed) and what field names its `PQCgenKAT_*.c` writes to the
    `.rsp`.
-2. If that calling convention doesn't already match one of the 10 shapes in
+2. If that calling convention doesn't already match one of the 13 shapes in
    `SHAPE_RENDERERS` (see the table above and each `render_*` function's
    docstring in `gen_static_test.py`), add a new shape id + a
    `render_<shape>(...)` function. Reuse `c_2d_array()` for fixed-length
@@ -320,14 +328,14 @@ profiling file.
 
 Aside from profiling, the generated `main.c` otherwise only targets a host
 (`printf`, no UART) — matching the existing hand-written static tests under
-`algorithms/kem/ML-KEM/ml-kem-512/main.c` and `algorithms/signatures/standard/ML-DSA/ML-DSA-5/main.c`. There's no
+`algorithms/legacy/Kyber-round3/ml-kem-512/main.c` and `algorithms/legacy/Dilithium-round3/ML-DSA-5/main.c`. There's no
 flag yet to swap `printf`/`print_uart` wholesale the way
 `cva6/tests/ml-kem-512/main.c` does; for now that still means hand-porting
 the prints the same way that file was hand-ported.
 
 ## `run_all_static_kat.sh` — golden-model batch runner
 
-> The batch runner now covers every registered family (including the on-ramp ones), adds the per-family compile flags of `tools/algo_registry.json` (`sdith-r3`: `-lm`; `fndsa-exp`: the integer-only options) and runs each test with a stack limit of 64 MiB (`--stack-kb`, default 65536). Some SNOVA level-5 ports overflow the usual 8 MiB stack; if the limit cannot be raised the test still runs with the default.
+> **GNU Bash 4.0 or newer is required.** The batch runner applies the compile flags for each family. By default, 65,536 KiB of stack is requested because some SNOVA level-5 tests exceed the usual 8 MiB. If a lower hard limit is set by the host, the request is clamped and both sizes are logged. If the effective limit cannot be set, a failure is reported.
 
 A wrapper around the whole static-test pipeline above, for running many
 variants unattended and getting one consolidated report instead of eyeballing
@@ -358,7 +366,7 @@ tools/run_all_static_kat.sh --benchmark-all
 tools/run_all_static_kat.sh --kat-num 10 --targets mlkem
 
 # sign/encaps only (keygen inputs come from the KAT vectors), specific variants
-tools/run_all_static_kat.sh --run-mode sign --targets "ml-kem-512 ML-DSA-5 hawk"
+tools/run_all_static_kat.sh --run-mode sign --targets "ml-kem-512 ML-DSA-44 hawk"
 
 # verify/decaps only, standardized families
 tools/run_all_static_kat.sh --run-mode verify --targets all
@@ -372,14 +380,15 @@ tools/run_all_static_kat.sh --list
 | `-k`, `--kat-num N` | `1` | `STATIC_KATNUM` value |
 | `-m`, `--run-mode MODE` | `all` | `all` \| `keygen` \| `sign` \| `verify` — toggles `RUN_*` combos (see script header) |
 | `-t`, `--targets LIST` | `all` | space-separated variant and/or family names, or `all` |
-| `-b`, `--benchmark-all` | off | when `--targets` is `all`, also include one representative variant from each non-standardized family |
+| `-b`, `--benchmark-all` | off | when `--targets` is `all`, also include 29 representative entries (52 runs covering 50 distinct variants of 281; `slhdsa-sha2` and `slhdsa-shake` repeat `SLH-DSA-SHA2-128s` and `SLH-DSA-SHAKE-128s`; sampling mode, not full coverage) |
 | `-l`, `--log FILE` | `kat_golden_model_<timestamp>.log` | log file path |
 | `-c`, `--cc CC` | `gcc` | compiler |
-| `--cflags FLAGS` | `-O2 -std=c11` | compiler flags |
+| `--cflags FLAGS` | `-O2 -std=c11 -I.` | compiler flags |
+| `--stack-kb N` | `65536` | stack limit (`ulimit -s`, KiB) requested for each test run |
 | `--list` | — | print all known variant/family names and exit |
 
 Each flag has an environment-variable equivalent (`KAT_NUM`, `RUN_MODE`,
-`TARGETS`, `BENCHMARK_ALL`, `LOGFILE`, `CC`, `CFLAGS`); a command-line flag
+`TARGETS`, `BENCHMARK_ALL`, `LOGFILE`, `CC`, `CFLAGS`, `STACK_KB`); a command-line flag
 always wins.
 
 **Note:** with `--run-mode sign` or `--run-mode verify` (i.e. `RUN_KEYGEN=0`),
@@ -398,5 +407,6 @@ from the official FAEST v3 reference packages (`sw/original/faest-v3`); see the 
 with one common `CFLAGS` set, runs keygen / sign / verify of every variant (one
 operation per process, pinned to one CPU) with `bench.c` + `memtrack.c`, then
 `report.py` writes `bench/results/{results.md,results.csv,*.png}`. `make bench-l1`
-overwrites `bench/results`. `make bench-clean` removes `build/bench`. Methodology
-and regeneration: [`tools/bench/`](../tools/bench).
+overwrites `bench/results`. `make bench-clean` removes `build/bench`.
+
+**Platform requirement:** `tools/bench/` is Linux / GNU-`ld` only (uses `MAP_STACK`/`MAP_NORESERVE`, GNU `ld --wrap`, `/proc/cpuinfo`, `os.sched_setaffinity`, `/proc/self/status`, and `/proc/self/clear_refs`). Cycle counts are raw x86 TSC ticks, not core cycles. Methodology and regeneration: [`tools/bench/`](../tools/bench).

@@ -49,5 +49,4 @@ No other upstream file was modified (checked with `diff -r` against the pristine
   for each of the three variants.
 
 ## Notes
-- The pre-FIPS Dilithium round-3 code that used to live here is preserved in git history at the
-  `pre-fips-migration` tag. HashML-DSA variants are not provided.
+- The [Dilithium round-3 archive](../../../legacy/Dilithium-round3) preserves the earlier code for comparison. HashML-DSA variants are not provided.

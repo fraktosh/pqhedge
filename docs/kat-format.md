@@ -1,6 +1,6 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="images/pqhedge-icon.svg"><img src="images/pqhedge-icon-light.svg" alt="pqhedge" height="32" align="absmiddle"></picture> KAT generation, `.rsp` storage and static tests
 
-This document describes how Known Answer Test vectors are produced and consumed. The `make` targets that drive it are listed
+This document describes how **known-answer test (KAT)** vectors are produced and consumed. A KAT runs an operation with fixed inputs and checks each output byte against an expected answer; a **test vector** is one set of inputs and expected outputs; a **static test** embeds those vectors in C arrays so no file I/O is needed. The `make` targets that drive them are listed
 in the [root README](../README.md); the code lives in [`../harness/`](../harness/README.md) (generators, runners, parser) and
 the generated data in `../vectors/` (git-ignored, reproducible). Per-algorithm specifics are in the category READMEs under
 [`../algorithms/`](../algorithms/README.md).
@@ -45,6 +45,8 @@ A test binary is compiled from the same algorithm sources plus
 The two phases are independent: `.rsp` files can be regenerated at any time,
 and tests re-read them automatically. `KATNUM` must match between generation
 and testing — the test binary stops after reading `KATNUM` entries.
+
+> **Upstream conformance boundary:** Generated `.rsp` files are intentionally **not** byte-identical to upstream `.rsp` files. Most generators record extra per-vector randomness fields from the same AES-256-CTR DRBG so each entry can be replayed without a live RNG, which advances the stream after vector `0` (for Falcon-512, only vector `0` matches the official round-3 KAT for `seed`/`pk`/`sk`, and `0/100` match for `msg`/`smlen`/`sm`). Dynamic targets generated here therefore verify deterministic generation and replay consistency; upstream conformance applies only when external reference vectors are replayed directly (such as `test-falcon-512-official` and `test-falcon-1024-official`, or the external checks recorded in [`../results/validation.md`](../results/validation.md)).
 
 ### Static tests (`vectors/static/`)
 

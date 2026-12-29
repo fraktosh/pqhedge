@@ -44,5 +44,4 @@ No other upstream file was modified (checked with `diff -r` against the pristine
   records, 0 mismatches, for each of the three variants.
 
 ## Notes
-- Pre-FIPS Kyber round-3 code that used to live here is preserved in git history at the
-  `pre-fips-migration` tag. Its KATs are not compatible with these.
+- The [Kyber round-3 archive](../../legacy/Kyber-round3) preserves the earlier code and its test vectors. Use the ML-KEM vectors to check FIPS 203 implementations.

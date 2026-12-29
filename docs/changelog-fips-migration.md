@@ -1,7 +1,6 @@
-# <picture><source media="(prefers-color-scheme: dark)" srcset="images/pqhedge-icon.svg"><img src="images/pqhedge-icon-light.svg" alt="pqhedge" height="32" align="absmiddle"></picture> Changelog — FIPS migration (what changed against the tag `pre-fips-migration`, and why)
+# <picture><source media="(prefers-color-scheme: dark)" srcset="images/pqhedge-icon.svg"><img src="images/pqhedge-icon-light.svg" alt="pqhedge" height="32" align="absmiddle"></picture> Changelog — FIPS migration
 
-A review pointed out that the repository labelled round-3 Kyber, Dilithium and SPHINCS+ code as ML-KEM, ML-DSA and SLH-DSA. Those are **not** byte-compatible with FIPS 203 / 204 / 205
-(different hashing and domain separation, no context string), so their KATs were not FIPS KATs. What was done:
+The migration replaced the earlier competition versions of Kyber, Dilithium, and SPHINCS+ with implementations of the final standards, ML-KEM, ML-DSA, and SLH-DSA. The final standards changed how the algorithms use hashing and context, so they need their own expected test results. The earlier source remains available in the [legacy archive](../algorithms/legacy/README.md).
 
 - **Replaced** the pre-standard code by FIPS-final upstream implementations, each pinned to a tag or commit and documented in an `UPSTREAM.md`: ML-KEM (mlkem-native), ML-DSA (mldsa-native, pure
   ML-DSA with an empty context), SLH-DSA (slhdsa-c, the 12 FIPS 205 sets). Cross-checked against independent references: upstream's published KAT hashes (ML-KEM, ML-DSA) and NIST ACVP vectors

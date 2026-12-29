@@ -48,10 +48,12 @@ ciphertext (KEM) or `CRYPTO_BYTES` (signature; for Falcon the maximum).
 
 ## Host benchmark
 
-Portable reference C (no SIMD, no assembly): Intel Core Ultra 7 155H under WSL2, gcc 13.3 `-O2`, one CPU pinned, 2026-10-20, machine about 94 % idle,
-median of up to 1000 calls within 3 s per operation, **single run** (run-to-run variation not quantified for these families). Method and raw data:
+*Historical Linux/WSL2 run (2026-10-20).* Portable reference C (no SIMD, no assembly): Intel Core Ultra 7 155H under WSL2, `gcc 13.3` `-O2`, one CPU pinned, machine about 94 % idle,
+median of up to 1000 calls within 3 s per operation, **single run** (run-to-run variation not quantified for these families). Cycle counts in the raw JSON are raw x86 TSC ticks, not core cycles. Method and raw data:
 [`benchmark.csv`](benchmark.csv), [`benchmark_meta.json`](benchmark_meta.json), [`../tools/bench/`](../tools/bench); every command that was run is in
 [`validation.md`](validation.md). These numbers are for the reference code and are not comparable with optimized (AVX2) packages.
+
+**Platform requirement and reproducible settings:** `tools/bench/` is **Linux / GNU-`ld` only** (depends on `MAP_STACK`/`MAP_NORESERVE`, GNU `ld --wrap`, `/proc/cpuinfo`, `os.sched_setaffinity`, `/proc/self/status`, and `/proc/self/clear_refs`). `make bench-fips` (`tools/bench/variants_fips.json`, 25 targets) and `make bench-l1` (`tools/bench/variants_l1.json`, 39 targets) expose `BENCH_TIME ?= 3`, `BENCH_OUT`, and `BENCH_FIPS_OUT`; `run_bench.py` additionally defaults to `--time 2.0`, `--min-iters 5`, `--max-iters 1000`, `--cpu 2`, `--jobs 4`, and `--cflags -O2`. A 2026-12-28 Linux smoke run (Ubuntu 24.04.5, GCC `13.3.0`, QEMU TCG guest) validated settings and JSON output only and is **not** a hardware performance measurement; see [`validation.md`](validation.md).
 
 ![Median time per operation and variant, log scale](../docs/figures/time_per_operation.png)
 
@@ -95,13 +97,13 @@ The earlier level-1 benchmark of the Round-3 on-ramp families (39 variants, medi
 
 | File | Content | Produced by |
 |---|---|---|
-| [`sizes.csv`](sizes.csv) | pk / sk / ciphertext-or-signature bytes of every registry variant (272), from each variant's compiled `api.h` | `tools/gen_size_table.py` (`make results-update`) |
-| [`benchmark.csv`](benchmark.csv) | host benchmark, one row per variant and operation (time, heap, stack, resident-set growth, sizes, code size) for ML-KEM, ML-DSA, SLH-DSA, Falcon, HQC and experimental FN-DSA | `tools/collect_results.py` from `make bench-fips` |
-| [`benchmark_meta.json`](benchmark_meta.json) | host, compiler, flags and date of that run | copied from the run's `meta.json` |
-| [`benchmark_onramp_l1.csv`](benchmark_onramp_l1.csv), [`benchmark_onramp_l1_spread.csv`](benchmark_onramp_l1_spread.csv) | the earlier level-1 benchmark of the Round-3 on-ramp families (39 variants, per-metric median of 3 runs, 2026-10-14, before the migration, not rerun) and its per-metric spread | `tools/collect_results.py --onramp-l1` |
-| [`static_kat_status_onramp.csv`](static_kat_status_onramp.csv) | static-test outcome of all 232 on-ramp variants after the restructure (default stack and the rerun of the 4 SNOVA level-5 variants with a bigger stack) | scratch script, see `validation.md` |
-| [`static_kat_status.csv`](static_kat_status.csv) | PASS / FAIL of the static (no-file-I/O) KAT tests of the validated variants | `tools/collect_results.py` from `tools/run_all_static_kat.sh` logs |
-| [`validation.md`](validation.md) | every validation command run during the FIPS migration and its outcome | written by hand from the logs |
+| [`sizes.csv`](sizes.csv) | pk / sk / ciphertext-or-signature bytes of every non-ASCON registry variant (274 of 281; 7 ASCON symmetric variants intentionally excluded), from each variant's compiled `api.h` | `tools/gen_size_table.py` (`make results-update`; byte-reproducible, md5 `0ff2185fb752afa9b9fef8980de52a5d`, 12,245 bytes) |
+| [`benchmark.csv`](benchmark.csv) | **historical** Linux/WSL2 `gcc 13.3` host benchmark (2026-10-20), one row per variant and operation (time, heap, stack, resident-set growth, sizes, code size) for ML-KEM, ML-DSA, SLH-DSA, Falcon, HQC and experimental FN-DSA | `tools/collect_results.py` from `make bench-fips` |
+| [`benchmark_meta.json`](benchmark_meta.json) | host, compiler, flags and date of that historical run | copied from the run's `meta.json` |
+| [`benchmark_onramp_l1.csv`](benchmark_onramp_l1.csv), [`benchmark_onramp_l1_spread.csv`](benchmark_onramp_l1_spread.csv) | **historical** level-1 benchmark of the Round-3 on-ramp families (39 variants, per-metric median of 3 runs, 2026-10-14, before the migration, not rerun) and its per-metric spread | `tools/collect_results.py --onramp-l1` |
+| [`static_kat_status_onramp.csv`](static_kat_status_onramp.csv) | **historical** Linux/WSL2 `gcc 13.3` static-test outcome of all 232 on-ramp variants after the restructure (2026-10-21; default 8 MiB stack and rerun of the 4 SNOVA level-5 variants at `ulimit -s 65536`) | scratch script, see `validation.md` |
+| [`static_kat_status.csv`](static_kat_status.csv) | **historical** Linux/WSL2 `gcc 13.3` PASS / FAIL of the static (no-file-I/O) KAT tests of the validated variants (2026-10-20) | `tools/collect_results.py` from `tools/run_all_static_kat.sh` logs |
+| [`validation.md`](validation.md) | historical 2026-10-20/21 Linux/WSL2 records plus 2026-12-28 multi-platform verification records, provenance, and open items | written from verification logs |
 
 Figures built from these files are in [`../docs/figures/`](../docs/figures). The raw benchmark JSON, the run logs and the older level-1 on-ramp benchmark live in `bench/`
 (git-ignored); regenerate with `make bench-fips` / `make bench-l1` on an otherwise idle machine.

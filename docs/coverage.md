@@ -18,7 +18,7 @@ Per-family detail: [`../algorithms/README.md`](../algorithms/README.md).
 | CROSS, LESS | on-ramp, `round2-only/` | round 2 only (not among the nine round-3 candidates) | 18 + 7 | [CROSS](https://github.com/CROSS-signature/CROSS-implementation) (closest match `v2.0`), [LESS](https://github.com/less-sig/LESS) (closest match `v2.0.0`) | no |
 | XMSS, LMS, HSS | [stateful](../algorithms/signatures/stateful/README.md) | NIST SP 800-208, final | 3 defaults (+134 via sweeps) | [xmss-reference](https://github.com/XMSS/xmss-reference), Cisco [hash-sigs](https://github.com/cisco/hash-sigs) (closest matches, not verified pins) | no |
 | ASCON | [symmetric](../algorithms/symmetric/README.md) | Ascon **v1.2** code; SP 800-232 (final) defines different functions | 7 | [ascon-c](https://github.com/ascon/ascon-c) (closest match `v1.2.5`) | no |
-| Kyber, Dilithium, SPHINCS+ round 3; SPHINCS+ Haraka | [legacy](../algorithms/legacy/README.md) | pre-standard, kept for comparison | — | tag `pre-fips-migration` | no |
+| Kyber, Dilithium, SPHINCS+ round 3; SPHINCS+ Haraka and Haraka-AES | [legacy](../algorithms/legacy/README.md) | pre-standard, kept for comparison | 24 archived, 12 maintained legacy | [Closest upstream versions](../algorithms/legacy/UPSTREAM.md) | no |
 
 `make test-all` covers exactly 23 variants: ML-KEM 3, ML-DSA 3, SLH-DSA 12, Falcon 2, HQC 3 (plus the two replays of the official Falcon round-3 KAT files).
-Everything else has its own aggregate target (`test-onramp-ds`, `test-stateful-ds`, `test-ascon`, `test-fndsa-exp`, `test-falcon-fxp`; see [`makefile-flags.md`](makefile-flags.md)).
+For maintained families outside `test-all`, see the [aggregate targets and flags](makefile-flags.md). The [legacy guide](../algorithms/legacy/README.md) covers archived code and the separate Haraka targets.
