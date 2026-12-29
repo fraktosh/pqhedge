@@ -1,0 +1,78 @@
+name: Accelerated XMSS pthread KATs
+
+on:
+  push:
+    branches: [ci/stateful-replays]
+    paths:
+      - '.github/workflows/xmss-pthread.yml'
+      - '.github/replay/run_xmss_pthread.py'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Replay ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 13
+      matrix:
+        include:
+          - variant: XMSS-SHAKE_20_256
+            digest: ba6b43ada59da73eb8f1635ce87e3da20b232caee8a531884df3907201504368
+          - variant: XMSS-SHAKE256_20_256
+            digest: 150c72856926905fa08407a5b3cf0619829281204f4b403ec1398db4e266978e
+          - variant: XMSS-SHAKE_20_512
+            digest: 20a241b83b5a020bfa3a355454cce48121c2a243298e10a9c1fd0e553156f79e
+          - variant: XMSS-SHA2_20_512
+            digest: d4f1eddc3dab21ee973533a88a0ebeb74bc4aba2df177ce9d1ac4aac31ca7824
+          - variant: XMSSMT-SHA2_40/2_192
+            digest: beab892d0676f97a3dc616270e7fa0065c32716b7b62801c19687d53d6773e92
+          - variant: XMSSMT-SHA2_40/2_256
+            digest: dadb987650b56f45956660beecd32c63c3b5a9e898cd76669c511039d99e4471
+          - variant: XMSSMT-SHAKE256_60/3_192
+            digest: 1583218ff248c6bf17d6ec8f13a146105a527f08e67453c627178aee5e5f8fe9
+          - variant: XMSSMT-SHAKE256_60/3_256
+            digest: 70fb6a0a7da4696c8f0e03bfef0ac78a6a6a077906b3ce30b2e52cd2c5ff458e
+          - variant: XMSSMT-SHAKE_60/3_256
+            digest: 4ddd1cd0f6de7494dbb85dfd6b73bebf20d334f5aa46df1a4487e3ea5d3882a0
+          - variant: XMSSMT-SHA2_40/2_512
+            digest: ""
+          - variant: XMSSMT-SHAKE256_40/2_192
+            digest: ""
+          - variant: XMSSMT-SHAKE256_40/2_256
+            digest: ""
+          - variant: XMSSMT-SHAKE_40/2_512
+            digest: ""
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Fetch pinned parallel XMSS commit
+        run: git fetch --no-tags origin aeabc7c98f34b202285f942f4a0a9087f5cfcf7f
+      - name: Generate and replay a known-answer vector (4 threads)
+        env:
+          CASE: ${{ matrix.variant }}
+          EXPECTED_DIGEST: ${{ matrix.digest }}
+          XMSS_THREADS: '4'
+        run: |
+          nproc
+          python3 -u .github/replay/run_xmss_pthread.py --repo . --out replay-results \
+            --jobs 1 --family xmss --variant "$CASE" --cc gcc
+          safe="${CASE//\//_}"
+          if [ -n "$EXPECTED_DIGEST" ]; then
+            echo "$EXPECTED_DIGEST  replay-results/slow/xmss/$safe/$safe.rsp" | sha256sum --check --strict
+          else
+            echo "NEW_DIGEST=$(sha256sum "replay-results/slow/xmss/$safe/$safe.rsp")"
+          fi
+          echo "safe=$safe" >> "$GITHUB_ENV"
+      - name: Retain verified replay receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: receipt-${{ env.safe }}
+          path: replay-results/
+          retention-days: 3
+          if-no-files-found: error
