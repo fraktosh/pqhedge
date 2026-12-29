@@ -26,7 +26,8 @@
 #define TMP_SIZE   (TMP_MAX_AB > TMP_MAX_C ? TMP_MAX_AB : TMP_MAX_C)
 
 static union {
-	uint8_t b[TMP_SIZE];
+	/* The FFT's vectorized stores can require 16-byte alignment. */
+	_Alignas(16) uint8_t b[TMP_SIZE];
 	uint64_t dummy_u64;
 } tmp;
 

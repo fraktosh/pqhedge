@@ -127,8 +127,14 @@ DIRS := $(BUILD) \
         $(RSPDIR)/signatures/onramp/SQISIGN-R3 \
         $(RSPDIR)/signatures/onramp/FAEST-R3 \
         $(RSPDIR)/signatures/stateful/XMSS \
+        $(RSPDIR)/signatures/stateful/XMSS-check \
+        $(RSPDIR)/signatures/stateful/XMSS-check-slow \
         $(RSPDIR)/signatures/stateful/LMS \
+        $(RSPDIR)/signatures/stateful/LMS-check \
+        $(RSPDIR)/signatures/stateful/LMS-check-slow \
         $(RSPDIR)/signatures/stateful/HSS \
+        $(RSPDIR)/signatures/stateful/HSS-check \
+        $(RSPDIR)/signatures/stateful/HSS-check-slow \
         $(RSPDIR)/kem/ML-KEM \
         $(RSPDIR)/kem/HQC/HQC \
         $(RSPDIR)/symmetric/ASCON
@@ -1774,7 +1780,7 @@ $(BUILD)/test_xmss_$(subst -,_,$(1)): $$(XMSS_SRCS) $(GENDIR)/rng.c \
 	    -DRSP_DIR='"$(RSPDIR)/signatures/stateful/XMSS-$(1)"' \
 	    $$^ -o $$@
 
-gen-xmss-$(1): $(BUILD)/gen_xmss_$(subst -,_,$(1))
+gen-xmss-$(1): $(BUILD)/gen_xmss_$(subst -,_,$(1)) | $(RSPDIR)/signatures/stateful/XMSS-$(1)
 	@echo "=== Generating XMSS $(1) sweep (KATNUM=$(CHECK_KATNUM) per variant) ==="
 	@$$<
 
@@ -1843,7 +1849,7 @@ $(BUILD)/test_lms_check: $(LMS_SRCS) $(GENDIR)/rng.c \
 	    -DRSP_DIR='"$(RSPDIR)/signatures/stateful/LMS-check"' \
 	    $^ -o $@
 
-gen-lms-check: $(BUILD)/gen_lms_check
+gen-lms-check: $(BUILD)/gen_lms_check | $(RSPDIR)/signatures/stateful/LMS-check
 	@echo "=== Generating lms check sweep (KATNUM=$(CHECK_KATNUM) per variant) ==="
 	@$<
 
@@ -1867,7 +1873,7 @@ $(BUILD)/test_lms_check_slow: $(LMS_SRCS) $(GENDIR)/rng.c \
 	    -DRSP_DIR='"$(RSPDIR)/signatures/stateful/LMS-check-slow"' \
 	    $^ -o $@
 
-gen-lms-check-slow: $(BUILD)/gen_lms_check_slow
+gen-lms-check-slow: $(BUILD)/gen_lms_check_slow | $(RSPDIR)/signatures/stateful/LMS-check-slow
 	@echo "=== Generating lms check-slow sweep (KATNUM=$(CHECK_KATNUM) per variant) ==="
 	@$<
 
@@ -1918,7 +1924,7 @@ $(BUILD)/test_hss_check: $(HSS_SRCS) $(GENDIR)/rng.c \
 	    -DRSP_DIR='"$(RSPDIR)/signatures/stateful/HSS-check"' \
 	    $^ -o $@
 
-gen-hss-check: $(BUILD)/gen_hss_check
+gen-hss-check: $(BUILD)/gen_hss_check | $(RSPDIR)/signatures/stateful/HSS-check
 	@echo "=== Generating hss check sweep (KATNUM=$(CHECK_KATNUM) per variant) ==="
 	@$<
 
@@ -1942,7 +1948,7 @@ $(BUILD)/test_hss_check_slow: $(HSS_SRCS) $(GENDIR)/rng.c \
 	    -DRSP_DIR='"$(RSPDIR)/signatures/stateful/HSS-check-slow"' \
 	    $^ -o $@
 
-gen-hss-check-slow: $(BUILD)/gen_hss_check_slow
+gen-hss-check-slow: $(BUILD)/gen_hss_check_slow | $(RSPDIR)/signatures/stateful/HSS-check-slow
 	@echo "=== Generating hss check-slow sweep (KATNUM=$(CHECK_KATNUM) per variant) ==="
 	@$<
 
